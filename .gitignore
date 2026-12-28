@@ -1,0 +1,45 @@
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# Test & coverage caches
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local runtime state & private user data (never commit)
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+digest_hoje.md
+profile.yaml
+master_profile.yaml
+seed_companies.local.yaml
+*.local.yaml
+candidaturas/
+/output/
+out/
+*.pdf
+*.html
+!examples/*.html
+!examples/output/*.html
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,11 @@
+# Fictional example company seed list for job-radar-hitl.
+# Copy to `seed_companies.local.yaml` (gitignored) and replace with your own public ATS board tokens.
+# Do NOT commit personal target lists or tier rankings to the repository.
+
+companies:
+  - {name: "Acme FinTech", domain: "acme-fintech.example.com", segment: "US_EU_PRODUCT", ats_provider: "greenhouse", ats_board_token: "acme-fintech-demo"}
+  - {name: "Northstar Mobile", domain: "northstar-mobile.example.com", segment: "US_EU_PRODUCT", ats_provider: "ashby", ats_board_token: "northstar-mobile-demo"}
+  - {name: "Cobalt Payments", domain: "cobalt-payments.example.com", segment: "US_EU_PRODUCT", ats_provider: "lever", ats_board_token: "cobalt-payments-demo"}
+  - {name: "Quarry Data Labs", domain: "quarry-data.example.org", segment: "INTL_AGENCY", ats_provider: "ashby", ats_board_token: "quarry-data-demo"}
+  - {name: "Boreal Commerce", domain: "boreal-commerce.example.com", segment: "BR_FINTECH", ats_provider: "greenhouse", ats_board_token: "boreal-commerce-demo"}
+  - {name: "Driftwood Digital", domain: "driftwood-digital.example.org", segment: "BR_CONSULTORIA", ats_provider: "lever", ats_board_token: "driftwood-digital-demo"}

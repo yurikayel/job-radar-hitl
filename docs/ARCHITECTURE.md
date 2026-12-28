@@ -1,0 +1,67 @@
+# Architecture — `job-radar-hitl`
+
+`job-radar-hitl` is a **local-first, human-in-the-loop** job discovery, hybrid RAG resume tailoring, anti-hallucination grounding, and deterministic evaluation engine. It is intentionally built so that **every core capability, test suite, evaluation dataset, and mutation gate runs 100% offline and deterministically in CI** with zero GPUs and zero paid API calls.
+
+## End-to-End Pipeline
+
+```mermaid
+flowchart LR
+    Ingest["Ingest (Async httpx)\nfetchers.py + filters.py + db.py"]
+    RAG["Hybrid RAG (BM25 + Cosine + RRF)\nretrieval.py"]
+    LLM["Structured LLMProvider\n(JSON Schema + Fallback)\nllm.py"]
+    Gate["Grounding Gate\n(Block / Company / Role / PT-BR)\ngrounding.py + grounding_rules.py"]
+    Telemetry["Telemetry JSONL + Eval Harness\ntelemetry.py + evals/"]
+    Artifact["1-Page ATS HTML / PDF\ntailor.py (HITL Review)"]
+    Blocked["Hard ValueError\nOutput Blocked"]
+
+    Ingest -->|"Typed FetchResult + ContractProfile"| RAG
+    RAG -->|"Cited chunks (source_id, no metrics_todo)"| LLM
+    LLM -->|"Validated JSON selection"| Gate
+    RAG -->|"Literal source corpus"| Gate
+    Gate -->|"Pass"| Artifact
+    Gate -->|"Violation"| Blocked
+    RAG -.->|"retrieve span"| Telemetry
+    LLM -.->|"llm_select span"| Telemetry
+    Gate -.->|"grounding_audit span"| Telemetry
+    Artifact -.->|"pdf_render span"| Telemetry
+```
+
+## Module Responsibilities
+
+| Stage | Module(s) | Responsibility |
+| :--- | :--- | :--- |
+| **Ingest & Scoring** | `src/job_radar/fetchers.py`, `src/job_radar/filters.py`, `src/job_radar/db.py`, `src/job_radar/schema.sql` | Async `httpx` pollers for public ATS APIs (Greenhouse, Lever, Ashby) and remote boards returning typed `FetchResult` / `FetchReport` diagnostics (`timeout`, `rate_limited`, `http_*`, `invalid_json`, `unsupported_provider`). Deterministic geo eligibility, hard blockers, `ContractProfile` (PT↔EN `CLT`/`PJ`/`B2B`/`EOR`, `REMOTE`/`HYBRID`/`ONSITE`, `UTC-3`/overlap), dedup hashing, and local SQLite CRM persistence. |
+| **Hybrid RAG** | `src/job_radar/retrieval.py` | Chunks verified profile sections (`experiences`, `projects`, `skills` — strictly excluding `metrics_todo`) with stable `source_id` keys. Applies lightweight PT↔EN synonym expansion, scores via pure-Python `BM25Index` + L2-normalized cosine similarity, and fuses rankings with Reciprocal Rank Fusion (`RRF_K = 60`). Exposes `mode` (`hybrid`, `bm25`, `dense`/`vector`) on `HybridRetriever.retrieve()` so ablations reuse the real ranking code. |
+| **Structured LLM** | `src/job_radar/llm.py` | Abstract `LLMProvider` enforcing strict stdlib JSON-schema validation (`TAILORING_SELECTION_SCHEMA`), `StructuredOutputError`, controlled retry feedback, and deterministic fallback when an adapter fails or no API key is configured. |
+| **Grounding Gate** | `src/job_radar/grounding.py`, `src/job_radar/grounding_rules.py` | Hard anti-hallucination gate verifying suffixed/decimal/comma metrics, contextual integers, EN/PT-BR spelled quantities & multipliers (with Unicode accent folding), scope-inflation verbs, role/seniority & decade-level experience drift, cross-company attribution (`audit_company_attribution`), cited-chunk grounding (`audit_cited_claim`), unverified entities, undeclared skills, and `metrics_todo` isolation. |
+| **Artifact Compiler & HITL** | `src/job_radar/tailor.py`, `src/job_radar/dossier.py`, `src/job_radar/outreach.py`, `src/job_radar/doctor.py`, `src/job_radar/radar_vagas.py` | Emits single-column ATS-safe HTML with `data-source-id` citations and enforces `pages == 1` via headless Chrome/Chromium (`tailor_for_job` / `tailor_for_job_traced`). Generates interview dossiers (including contract/modality summary) and manual 3-touch outreach drafts. Exposes read-only `doctor` checks and deterministic, redacted `--json` parity across `doctor`, `scan --dry-run`, `status`, and `funnel` (`status`/`funnel` open existing SQLite DBs read-only). Zero auto-apply. |
+| **Telemetry & Eval Harness** | `src/job_radar/telemetry.py`, `evals/run_evals.py`, `evals/ablate_retrieval.py`, `evals/render_report_html.py`, `evals/benchmark.py`, `evals/mutate_grounding.py` | Records structured JSON spans (`retrieve`, `llm_select`, `grounding_audit`, `pdf_render`) to memory, callbacks, or JSONL via `write_spans_jsonl`. Runs the versioned, SHA-256-pinned evaluation suite, generates the offline BM25 vs Local TF-IDF Dense vs Hybrid RRF ablation matrix (`examples/output/ablation_sample.md`: unfiltered Hybrid `MRR 0.9444`, `NDCG@3 0.9590` vs Dense `MRR 0.8889`, `NDCG@3 0.9180`; filtered `experience_bullet` `1.0000` across all modes), generates an offline self-contained HTML dashboard (zero CDN/JS, strict `html.escape`), benchmarks p50/p95 latency and estimated cost, and enforces isolated mutation testing inside `TemporaryDirectory`. |
+
+## Offline-First vs. Optional API Adapters (Honesty Matrix)
+
+| Capability | Default / CI Execution (100% Offline) | Optional API Adapter (Opt-In, Never Called in CI) |
+| :--- | :--- | :--- |
+| **Job Discovery** | `httpx.MockTransport` tests validate 200, 429, 500, timeout, invalid JSON, and unsupported providers (`inhire` stub). | Live `job-radar scan` reads public ATS JSON APIs only (no credential scraping, no CAPTCHA/anti-bot bypass). |
+| **Embeddings** | `LocalTfidfEmbeddingProvider` — deterministic L2-normalized TF-IDF vectors computed locally. | `OpenAIEmbeddingProvider` (`OPENAI_API_KEY`) and `GeminiEmbeddingProvider` (`GEMINI_API_KEY`) via `httpx`. |
+| **LLM Selection** | `OfflineDeterministicLLMProvider` — rule-based RRF selection conforming to `TAILORING_SELECTION_SCHEMA`. | `OpenAICompatibleLLMProvider` (`JOB_RADAR_LLM_PROVIDER=openai`) and `GeminiLLMProvider` (`JOB_RADAR_LLM_PROVIDER=gemini`). |
+| **Grounding Gate** | 100% deterministic Python regex + normalization + company/citation scoping (`grounding.py`). | Same hard gate applied unchanged to any API provider output. |
+| **PDF Rendering** | Mocked in CI unit tests; `pdf_render` span is marked `status=skipped` in `evals/benchmark.py`. | Optional local headless Chrome/Chromium (`CHROME_BIN`) on developer machines. |
+| **Cost Estimates** | `$0.00` active offline default (`offline-deterministic`). | Reference-only per-1K-token pricing table in `telemetry.py` (`DEFAULT_PRICING_PER_1K`). |
+
+## Quality Gates & Isolation
+
+- **Static Checks:** `ruff check .`, `ruff format --check .`, `mypy src/job_radar` (strict mode: `disallow_untyped_defs = true`).
+- **AST Hardening v3.2:** `tests/test_ast_quality.py` enforces `<= 30` LLOC/func (prod), `<= 45` LLOC/func (tests), `<= 5` params, `<= 4` nesting, and `<= 350` LLOC/module.
+- **Privacy Guard:** `tests/test_pii_guard.py` scans repository text files using one-way truncated SHA-256 digests, email domain allow-lists (`example.com`/`org`/`net`), tax-ID regexes, and hardcoded local workspace path detection.
+- **Isolated Mutation Gate:** `evals/mutate_grounding.py` copies `src/`, `evals/`, `examples/`, `tests/`, and `pyproject.toml` into a fresh `TemporaryDirectory` per mutant, sets `PYTHONPATH` to the temporary copy, never touches the working tree, and verifies `>= 90%` killed with `0` critical survivors across `grounding.py`, `retrieval.py`, `filters.py`, `llm.py` (`redact_secrets()`), `doctor.py`, `tailor.py` (grounding hard-block), and `radar_vagas.py` (`_post_alert()` redaction and uninitialized DB guard) (37 mutants).
+
+## Future Publication Checklist
+
+Before considering changing repository visibility from private to public (requires explicit human authorization):
+
+- [ ] **Git history audit:** Confirm zero PII, tokens, local paths, or real company lists exist in any historical commit (not only `HEAD`).
+- [ ] **Local-only files ignored:** Verify `profile.yaml`, `seed_companies.local.yaml`, `data/`, and any `.jsonl` traces remain gitignored and untracked.
+- [ ] **PII guard green:** `pytest tests/test_pii_guard.py` passes with zero violations and neutral fictional examples (`Alex Rivera`, `Acme FinTech`, `Cobalt Payments`, `Northstar Mobile`).
+- [ ] **All CI gates green on Python 3.11 & 3.12:** `ruff check .`, `ruff format --check .`, `mypy src/job_radar`, `pytest -q`, `python evals/run_evals.py`, and `python evals/mutate_grounding.py`.
+- [ ] **Documentation honesty:** Keep offline defaults vs. opt-in API adapters clearly labeled; verify `LICENSE` and README claims match actual code behavior.
+- [ ] **Human sign-off:** Explicit confirmation by repository owner before flipping `isPrivate`.

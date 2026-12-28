@@ -1,0 +1,175 @@
+# Fictional example profile for job-radar-hitl.
+# Copy this file to `profile.yaml` (gitignored) and replace with your verified facts.
+# Every metric claimed in generated resumes MUST appear in this file outside `metrics_todo`.
+
+identity:
+  name: "Alex Rivera"
+  headline: "Senior Android Engineer"
+  role_tags: "Kotlin · Jetpack Compose · SDKs & Payments"
+  location: "Remote (UTC-3, US-East overlap)"
+  phone: "+1 555 010 0000"
+  email: "alex@example.com"
+  years_experience: 9
+  languages:
+    - "English (Fluent)"
+    - "Spanish (Native)"
+  links:
+    linkedin: "https://linkedin.com/in/example-dev"
+    github: "https://github.com/example-dev"
+
+work_modes:
+  brazil: "Remote · CLT or Contract"
+  international: "Remote (UTC-3, full US-East overlap) · B2B Contractor or EOR"
+
+summary_angles:
+  fintech_payments: >-
+    Senior Android Engineer with 9 years building Kotlin and Java payment apps and modular
+    SDKs, including Acme FinTech (10M+ downloads) and Northstar Mobile wallets. Focused on
+    offline-first resilience, Clean Architecture, and automated testing.
+  platform_sdk_kmp: >-
+    Senior Android Engineer with 9 years shipping modular Kotlin SDKs, Jetpack Compose UI,
+    and Kotlin Multiplatform (KMP) shared domain layers across multi-team products.
+  senior_android_general: >-
+    Senior Android Engineer with 9 years delivering production Kotlin and Java mobile apps
+    using Clean Architecture, MVVM/MVI, Jetpack Compose, Coroutines, and CI/CD pipelines.
+
+summary_angles_pt:
+  fintech_payments: >-
+    Engenheiro Android Senior com 9 anos em apps de pagamentos e SDKs modulares em Kotlin e
+    Java, incluindo Acme FinTech (10M+ downloads) e carteiras Northstar Mobile. Foco em
+    resiliencia offline-first, Clean Architecture e testes automatizados.
+  platform_sdk_kmp: >-
+    Engenheiro Android Senior com 9 anos entregando SDKs modulares em Kotlin, Jetpack Compose
+    e camadas compartilhadas em Kotlin Multiplatform (KMP) para multiplos times.
+  senior_android_general: >-
+    Engenheiro Android Senior com 9 anos desenvolvendo aplicativos Kotlin e Java com Clean
+    Architecture, MVVM/MVI, Jetpack Compose, Coroutines e pipelines de CI/CD.
+
+summary_ai_addon:
+  en: " Daily practitioner of AI-assisted engineering with strict architecture and test standards."
+  pt: " Uso diario de engenharia assistida por IA com revisao rigorosa de arquitetura e testes."
+
+skills:
+  android_core:
+    - "Kotlin"
+    - "Java"
+    - "Jetpack Compose"
+    - "Coroutines"
+    - "StateFlow"
+    - "Android SDK"
+    - "Room"
+  architecture:
+    - "Clean Architecture"
+    - "MVVM"
+    - "MVI"
+    - "Modularization"
+    - "Kotlin Multiplatform (KMP)"
+  quality_delivery:
+    - "JUnit"
+    - "Espresso"
+    - "GitHub Actions"
+    - "Jenkins"
+    - "CI/CD"
+  security:
+    - "Android Keystore"
+    - "Certificate Pinning"
+    - "R8/ProGuard"
+  additional:
+    - "Swift"
+    - "Flutter"
+    - "REST APIs"
+    - "SQL"
+
+experiences:
+  - id: "acme_fintech"
+    role_en: "Senior Android Engineer"
+    role_pt: "Engenheiro Android Senior"
+    company: "Acme FinTech"
+    period: "2022 – Present"
+    bullets:
+      - id: "acme_sdk_mod"
+        skills: ["Kotlin", "Android SDK", "Modularization", "Jetpack Compose", "CI/CD"]
+        text_en: "Architected modular Kotlin SDKs integrated into consumer payment apps serving 10M+ downloads with stable public interfaces and automated CI checks."
+        text_pt: "Arquitetou SDKs modulares em Kotlin integrados a apps de pagamento com 10M+ downloads, contratos publicos estaveis e checagens em CI."
+      - id: "acme_compose_state"
+        skills: ["Jetpack Compose", "Coroutines", "StateFlow", "MVI", "JUnit"]
+        text_en: "Built checkout and ledger screens in Jetpack Compose backed by unidirectional StateFlow pipelines and JUnit test suites."
+        text_pt: "Construiu telas de checkout e extrato em Jetpack Compose com fluxo unidirecional StateFlow e suites de testes JUnit."
+  - id: "northstar_mobile"
+    role_en: "Mobile Engineer (Android, iOS & Flutter)"
+    role_pt: "Engenheiro Mobile (Android, iOS & Flutter)"
+    company: "Northstar Mobile"
+    period: "2019 – 2022"
+    bullets:
+      - id: "northstar_wallet"
+        skills: ["Kotlin", "Clean Architecture", "MVVM", "Room", "REST APIs"]
+        text_en: "Delivered offline-first mobile wallet features using Room local persistence and Clean Architecture for regional retail partners (500K+ downloads)."
+        text_pt: "Entregou funcionalidades offline-first em carteira mobile com Room e Clean Architecture para parceiros varejistas regionais (500K+ downloads)."
+      - id: "northstar_multiplatform"
+        skills: ["Kotlin", "Swift", "Flutter", "Espresso", "Jenkins"]
+        text_en: "Collaborated across remote product squads shipping Android, Swift iOS, and Flutter modules verified with Espresso UI tests and Jenkins pipelines."
+        text_pt: "Atuou em squads remotos entregando modulos Android, iOS (Swift) e Flutter validados com testes Espresso e pipelines Jenkins."
+  - id: "cobalt_payments"
+    role_en: "Android Engineer"
+    role_pt: "Engenheiro Android"
+    company: "Cobalt Payments"
+    period: "2017 – 2019"
+    bullets:
+      - id: "cobalt_security"
+        skills: ["Java", "Kotlin", "Android Keystore", "Certificate Pinning", "R8/ProGuard"]
+        text_en: "Implemented mobile payment security controls including Android Keystore token storage, certificate pinning, and R8/ProGuard hardening."
+        text_pt: "Implementou controles de seguranca em pagamentos mobile incluindo Android Keystore, certificate pinning e hardening com R8/ProGuard."
+      - id: "cobalt_testing"
+        skills: ["Java", "JUnit", "REST APIs", "SQL"]
+        text_en: "Maintained high-reliability REST synchronization modules and SQLite caches supporting card-present checkout flows."
+        text_pt: "Manteve modulos REST e caches SQLite de alta confiabilidade para fluxos de checkout presencial."
+
+projects:
+  production_apps:
+    - name: "Acme Pay"
+      verified_downloads: "10M+ downloads"
+    - name: "Northstar Wallet"
+      verified_downloads: "500K+ downloads"
+  featured_repo:
+    name: "kmp-ledger-demo"
+    repo: "https://github.com/example-dev/kmp-ledger-demo"
+    label: "github.com/example-dev/kmp-ledger-demo"
+    summary_en: "Cross-platform Kotlin Multiplatform wallet demo featuring shared domain logic, Room offline-first persistence, and idempotent REST sync."
+    summary_pt: "Demonstracao multiplataforma em Kotlin Multiplatform com dominio compartilhado, persistencia offline-first Room e sincronizacao REST idempotente."
+
+education:
+  - institution: "Example Institute of Technology"
+    details: "B.S. in Computer Science (Fictional) · Coursework: Distributed Systems, Mobile Security"
+
+star_stories:
+  - "**Modular SDK Boundaries (Acme FinTech):** Situation = consumer apps with 10M+ downloads embedding shared payment SDKs; Action = interface-first contracts, DI isolation, and Compose UI tests in CI/CD; Trade-off = stricter public API versioning to prevent host-app breakage."
+  - "**Offline-First Wallet Sync (Northstar Mobile):** Situation = mobile wallets experiencing flaky connectivity (500K+ downloads); Action = Room local queue with idempotent replay and Clean Architecture; Trade-off = explicit conflict resolution states in the UI."
+  - "**Payment Security Hardening (Cobalt Payments):** Situation = compliance audit for card-present payment client; Action = Android Keystore, certificate pinning, and R8/ProGuard rules; Trade-off = managed pin-rotation schedule across releases."
+  - "**Cross-Platform Feature Parity (Northstar Mobile):** Situation = distributed team shipping Android, Swift iOS, and Flutter apps; Action = shared API contracts and Espresso/Jenkins gates; Trade-off = kept platform-native navigation while sharing specifications."
+  - "**KMP Shared Domain Demo (kmp-ledger-demo):** Situation = reducing duplicate business rules across mobile clients; Action = KMP domain module with Room persistence and deterministic unit tests; Trade-off = small Gradle build overhead traded for single source of business truth."
+
+outreach_blurb:
+  subject_hook_en: "Android SDK / Kotlin & KMP background"
+  subject_hook_pt: "Android (Kotlin, Pagamentos, SDKs)"
+  intro_en: >-
+    Over the last 9 years, I have shipped modular Kotlin Android SDKs and payment apps
+    at Acme FinTech (10M+ downloads), offline-first wallets at Northstar Mobile (500K+ downloads),
+    and secure payment flows at Cobalt Payments.
+  intro_pt: >-
+    Nos ultimos 9 anos atuei em SDKs modulares Kotlin e apps de pagamento na Acme FinTech
+    (10M+ downloads), carteiras offline-first na Northstar Mobile (500K+ downloads) e fluxos
+    seguros de pagamento na Cobalt Payments.
+  availability_en: "Remote (UTC-3, full US-East overlap), fluent English, ready for B2B Contractor or EOR."
+  dm_hook_en: "9 yrs Android (Kotlin, Compose, modular SDKs, payments, KMP), UTC-3 (US overlap)"
+  dm_hook_pt: "9 anos Android (Kotlin, Compose, SDKs, pagamentos, KMP), remoto UTC-3"
+  referral_summary_en: >-
+    Senior Android Engineer (9y Kotlin/Java/Compose/KMP) shipping Acme FinTech (10M+ downloads),
+    Northstar Mobile offline-first wallets (500K+ downloads), and Cobalt Payments security modules.
+    Fluent English, UTC-3 (US overlap), B2B/EOR ready.
+  referral_summary_pt: >-
+    Engenheiro Android Senior (9 anos Kotlin/Java/Compose/KMP), atuacao em Acme FinTech
+    (10M+ downloads), carteiras offline-first Northstar Mobile (500K+ downloads) e seguranca
+    de pagamentos na Cobalt Payments.
+
+metrics_todo:
+  - "Place unverified draft metrics here — audit_resume_facts excludes this section."
