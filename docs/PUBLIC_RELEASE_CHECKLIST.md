@@ -1,8 +1,15 @@
 # Public Release Checklist — `job-radar-hitl`
 
-> **Status:** DO NOT execute repository rewrite or flip visibility until the owner explicitly authorizes publication. Repository must remain `isPrivate: true` while initial commit `68b9329` exists in history.
+> **Current Status:** **Option B (Clean Orphan Snapshot) has already been executed.** `main` was rewritten to the clean orphan root `7d491c5`, initial commit `68b9329` is absent from `main`, **45/45 blobs** passed the full-blob scan, and the repository remains `isPrivate: true`.
+>
+> **Only remaining decision before flipping visibility:** choose how to handle server-side `refs/pull/*` and GitHub Actions logs that may still reference pre-rewrite history:
+> 1. **Stay private** (`isPrivate: true`, no further action),
+> 2. **Publish a brand-new public repository** from the clean orphan snapshot and archive/delete this private repo, or
+> 3. **Request GitHub Support GC** to purge unreachable server-side `refs/pull/*` and delete old Actions logs before flipping visibility.
+>
+> Do NOT flip visibility until the owner explicitly authorizes one of those options.
 
-This checklist gives an exact, reproducible procedure to remove initial commit `68b9329` from git history, verify zero residual sensitive data across every git blob and ref, confirm CI gates pass, and only then flip visibility.
+The procedure below is retained as the reproducible record of how initial commit `68b9329` was purged and how to re-verify before any visibility change.
 
 ## 1. Pre-Flight & Mirror Backup
 

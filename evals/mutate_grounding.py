@@ -141,7 +141,7 @@ MUTANTS: tuple[Mutant, ...] = (
         "    findings.extend(detect_role_drift(plain, cited_blobs))",
         "    pass",
         critical=True,
-        pytest_target="tests/test_retrieval_and_llm.py::test_role_and_years_drift_guard_en_and_pt",
+        pytest_target="tests/test_retrieval.py::test_role_and_years_drift_guard_en_and_pt",
     ),
     Mutant(
         "retrieval_invert_rrf_score",
@@ -156,7 +156,7 @@ MUTANTS: tuple[Mutant, ...] = (
         "        expanded_query = query",
         critical=True,
         rel_path="src/job_radar/retrieval.py",
-        pytest_target="tests/test_retrieval_and_llm.py::test_cross_lingual_retrieval_pt_en_synonyms",
+        pytest_target="tests/test_retrieval.py::test_cross_lingual_retrieval_pt_en_synonyms",
     ),
     Mutant(
         "retrieval_leak_metrics_todo_chunk",
@@ -164,7 +164,7 @@ MUTANTS: tuple[Mutant, ...] = (
         '    return [\n        *_experience_chunks(profile, lang),\n        *_project_chunks(profile, lang),\n        *_skill_chunks(profile),\n        *[Chunk(f"todo:{i}", "todo", "", str(t)) for i, t in enumerate(profile.get("metrics_todo", []))],\n    ]',
         critical=True,
         rel_path="src/job_radar/retrieval.py",
-        pytest_target="tests/test_retrieval_and_llm.py::test_chunk_profile_excludes_metrics_todo_and_keeps_stable_ids",
+        pytest_target="tests/test_retrieval.py::test_chunk_profile_excludes_metrics_todo_and_keeps_stable_ids",
     ),
     Mutant(
         "filters_drop_contract_models",
@@ -217,7 +217,7 @@ MUTANTS: tuple[Mutant, ...] = (
         "    cleaned = text",
         critical=True,
         rel_path="src/job_radar/llm.py",
-        pytest_target="tests/test_retrieval_and_llm.py::test_redact_secrets_strips_keys_and_bearer_tokens",
+        pytest_target="tests/test_llm_and_tailor.py::test_redact_secrets_strips_keys_and_bearer_tokens",
     ),
     Mutant(
         "llm_redact_disable_bearer",
@@ -225,7 +225,7 @@ MUTANTS: tuple[Mutant, ...] = (
         "    cleaned = cleaned",
         critical=True,
         rel_path="src/job_radar/llm.py",
-        pytest_target="tests/test_retrieval_and_llm.py::test_redact_secrets_strips_keys_and_bearer_tokens",
+        pytest_target="tests/test_llm_and_tailor.py::test_redact_secrets_strips_keys_and_bearer_tokens",
     ),
     Mutant(
         "llm_redact_disable_webhook_bot_paths",
@@ -233,7 +233,7 @@ MUTANTS: tuple[Mutant, ...] = (
         "    return cleaned",
         critical=True,
         rel_path="src/job_radar/llm.py",
-        pytest_target="tests/test_retrieval_and_llm.py::test_redact_secrets_strips_keys_and_bearer_tokens",
+        pytest_target="tests/test_llm_and_tailor.py::test_redact_secrets_strips_keys_and_bearer_tokens",
     ),
     Mutant(
         "doctor_ignore_missing_tables",
@@ -265,7 +265,7 @@ MUTANTS: tuple[Mutant, ...] = (
         '            attrs["violations"] = len(unauthorized)\n            if False:\n                raise ValueError(f"Fact audit failed! Unauthorized facts: {unauthorized}")',
         critical=True,
         rel_path="src/job_radar/tailor.py",
-        pytest_target="tests/test_retrieval_and_llm.py::test_tailor_for_job_traced_blocks_ungrounded_before_pdf",
+        pytest_target="tests/test_llm_and_tailor.py::test_tailor_for_job_traced_blocks_ungrounded_before_pdf",
     ),
     Mutant(
         "radar_post_alert_disable_redaction",

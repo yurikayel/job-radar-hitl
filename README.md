@@ -116,7 +116,8 @@ python evals/mutate_grounding.py
 | `tests/test_doctor.py` | Read-only `doctor.py` edge cases (partial SQLite schema, unwritable `data_dir`/parent, non-dir/non-file paths, required-check failure formatting) | 100% pass |
 | `tests/test_job_engine.py` | Filters, `sanitize_http_url()`, Markdown URL guard, scoring, outreach, dossier, SQLite CRM | 100% pass |
 | `tests/test_fetchers.py` | `httpx.MockTransport` (200, 429, 500, timeout, bad JSON, unsupported ATS, error/log secret redaction) | 100% pass |
-| `tests/test_retrieval_and_llm.py` | Hybrid RAG, PT↔EN retrieval, `source_id` citations, grounding hard-block before PDF, retry/fallback, API error secret redaction (`redact_secrets()`), scope-inflation, PT-BR, `job-radar eval`, `pages == 1` | 100% pass |
+| `tests/test_retrieval.py` | Hybrid RAG, PT↔EN retrieval, API embedding key checks, scope-inflation, PT-BR spelled numbers, role/years drift, `job-radar eval` JSON/trace, offline HTML dashboard | 100% pass |
+| `tests/test_llm_and_tailor.py` | Structured LLM retry/fallback/validation, `source_id` citations, cross-company audit, grounding hard-block before PDF, `pages == 1`, `redact_secrets()`, API error secret redaction | 100% pass |
 | `tests/test_retrieval_ablation.py` | Offline retrieval ablation metric math (Recall@1/3, MRR, NDCG@3), real `mode` switching, EN→EN/PT→EN split, determinism, `--check` floor & regression gates | 100% pass |
 | `tests/test_red_team_injection.py` | Offline indirect prompt-injection red-team suite (all 4 attack classes, `--check` failure on escape), env-var secret redaction, zero-width/fullwidth/homoglyph grounding regressions, `source_id` allow-list & `metrics_todo:*` fail-closed enforcement in `llm.py` and `tailor.py` | 100% pass |
 | `tests/test_telemetry.py` | JSON spans (list/callback/JSONL), error/skipped status, p50/p95, cost estimator | 100% pass |
@@ -201,10 +202,11 @@ job-radar-hitl/
     ├── test_doctor.py              # Read-only doctor edge-case unit tests (schema, permissions)
     ├── test_fetchers.py            # MockTransport HTTP reliability & error tests
     ├── test_job_engine.py          # Core engine, URL sanitizer & CRM unit tests
+    ├── test_llm_and_tailor.py      # Structured LLM retry, redaction, citations & 1-page gate tests
     ├── test_pii_guard.py           # One-way SHA-256 PII & path scanner
     ├── test_red_team_injection.py  # Offline prompt-injection red-team & regression tests
+    ├── test_retrieval.py           # Hybrid RAG, PT↔EN, scope, PT-BR, drift & eval dashboard tests
     ├── test_retrieval_ablation.py  # Ablation metric math, mode switching & gate tests
-    ├── test_retrieval_and_llm.py   # Hybrid RAG, LLM retry, scope, PT-BR & page tests
     └── test_telemetry.py           # Tracing, percentile & token/cost unit tests
 ```
 

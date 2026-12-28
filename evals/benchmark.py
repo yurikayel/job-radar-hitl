@@ -14,9 +14,8 @@ if str(SRC_DIR) not in sys.path:
 
 from job_radar.grounding import audit_cited_claim, audit_resume_facts
 from job_radar.llm import (
-    TAILORING_SELECTION_SCHEMA,
     OfflineDeterministicLLMProvider,
-    generate_structured_with_retry,
+    generate_tailoring_selection,
 )
 from job_radar.retrieval import HybridRetriever, chunk_profile
 from job_radar.tailor import build_tailored_html_with_citations, load_profile
@@ -55,11 +54,18 @@ def _run_iteration(profile: dict[str, Any], chunk_map: dict[str, str], tracer: T
     prompt = f"Job: {SAMPLE_JOB['title']}\nJD: {jd}\nEvidence:\n" + "\n".join(
         f"- [{item.source_id}] {item.text}" for item in evidence
     )
-    with tracer.span("llm_select", {"provider": "offline-deterministic"}) as attrs:
+    allowed_source_ids = [item.source_id for item in evidence]
+    with tracer.span("llm_select", {"provider": "offline-deterministic", "allow_list_enforced": True}) as attrs:
         provider = OfflineDeterministicLLMProvider(evidence=evidence, angle="fintech_payments")
-        response = generate_structured_with_retry(provider, prompt, TAILORING_SELECTION_SCHEMA, max_retries=1)
+        response = generate_tailoring_selection(
+            provider,
+            prompt,
+            allowed_source_ids=allowed_source_ids,
+            max_retries=1,
+        )
         attrs["attempts"] = response.attempts
         attrs["selected_count"] = len(response.parsed["selected_source_ids"])
+        attrs["allow_list_size"] = len(allowed_source_ids)
 
     with tracer.span("grounding_audit") as attrs:
         pack = build_tailored_html_with_citations(SAMPLE_JOB, profile, retriever=retriever)
@@ -91,6 +97,7 @@ def _format_markdown(
         "",
         "- **Profile:** `examples/profile.example.yaml` (fictional persona `Alex Rivera`)",
         f"- **Iterations:** {iterations} (cold retriever build per iteration, 100% offline)",
+        "- **LLM Select Stage:** runs `generate_tailoring_selection()` with `source_id` allow-list enforcement against `OfflineDeterministicLLMProvider` (offline, zero live API calls)",
         "- **PDF Render Stage:** skipped in offline harness (`status=skipped`, no headless browser invoked)",
         "",
         "## Latency Summary (ms)",
@@ -138,6 +145,10 @@ def _check_single_span(span: dict[str, Any]) -> list[str]:
     elif name == "llm_select":
         if int(attrs.get("attempts", 0)) != 1 or int(attrs.get("selected_count", 0)) < 1:
             issues.append("llm_select must succeed in 1 attempt with >= 1 selected chunk")
+        if attrs.get("allow_list_enforced") is not True:
+            issues.append("llm_select must enforce the retrieved source_id allow-list")
+        if int(attrs.get("allow_list_size", 0)) < int(attrs.get("selected_count", 0)):
+            issues.append("llm_select allow_list_size must be >= selected_count")
     elif name == "grounding_audit" and int(attrs.get("findings_count", 0)) != 0:
         issues.append(f"grounding_audit reported {attrs.get('findings_count')} findings")
     elif name == "pdf_render" and (status != "skipped" or int(attrs.get("html_bytes", 0)) <= 0):

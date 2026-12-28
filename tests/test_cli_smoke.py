@@ -185,6 +185,7 @@ def test_benchmark_deterministic_check_passes_and_catches_regressions(tmp_path: 
     ]
     violations = bench.check_benchmark_gates(bad_spans, 1, 0, 0)
     assert len(violations) >= 5
+    assert any("allow-list" in item for item in violations)
 
 
 def test_cli_doctor_healthy_read_only_and_no_secret_leak(tmp_path: Path) -> None:
