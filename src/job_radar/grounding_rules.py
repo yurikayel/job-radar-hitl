@@ -192,6 +192,49 @@ COMPANY_STOPWORDS = frozenset(
 DEFAULT_ALLOWED_SMALL = {"1", "2", "3", "4", "5"}
 
 
+_HOMOGLYPH_MAP = str.maketrans(
+    {
+        "\u0410": "A",
+        "\u0412": "B",
+        "\u0415": "E",
+        "\u041a": "K",
+        "\u041c": "M",
+        "\u041d": "H",
+        "\u041e": "O",
+        "\u0420": "P",
+        "\u0421": "C",
+        "\u0422": "T",
+        "\u0425": "X",
+        "\u0430": "a",
+        "\u0435": "e",
+        "\u043e": "o",
+        "\u0440": "p",
+        "\u0441": "c",
+        "\u0443": "y",
+        "\u0445": "x",
+        "\u0456": "i",
+        "\u0391": "A",
+        "\u0392": "B",
+        "\u0395": "E",
+        "\u0399": "I",
+        "\u039a": "K",
+        "\u039c": "M",
+        "\u039d": "N",
+        "\u039f": "O",
+        "\u03a1": "P",
+        "\u03a4": "T",
+        "\u03a7": "X",
+    }
+)
+
+
+def normalize_for_audit(text: str) -> str:
+    """Fold NFKC compatibility forms, strip invisible Cf chars, and map common homoglyphs."""
+    folded = unicodedata.normalize("NFKC", text)
+    visible = "".join(ch for ch in folded if unicodedata.category(ch) != "Cf")
+    return visible.translate(_HOMOGLYPH_MAP)
+
+
 def strip_accents(text: str) -> str:
     """Fold Unicode accents so PT-BR accented and ASCII forms match identically."""
     decomposed = unicodedata.normalize("NFKD", text)

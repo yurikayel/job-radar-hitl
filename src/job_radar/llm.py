@@ -27,7 +27,10 @@ TAILORING_SELECTION_SCHEMA: dict[str, Any] = {
 
 
 _SECRET_QUERY_RE = re.compile(r"([?&](?:key|api_key|token|access_token)=)[^&\s\"'()\[\]]+", re.IGNORECASE)
-_SECRET_KV_RE = re.compile(r"\b((?:api_)?key['\"]?\s*[=:]\s*['\"]?)[^\s&,;\"'()\[\]]+", re.IGNORECASE)
+_SECRET_KV_RE = re.compile(
+    r"(?<![?&])\b((?:[A-Za-z0-9]+_)*(?:api_?key|access_token|bot_token|auth_token|secret_key|token|key)['\"]?\s*[=:]\s*['\"]?)[^\s&,;\"'()\[\]]+",
+    re.IGNORECASE,
+)
 _BEARER_RE = re.compile(r"(Bearer\s+)[^\s\"',;\])]+", re.IGNORECASE)
 _TELEGRAM_BOT_RE = re.compile(r"(/bot)(?:[0-9]+:[^/\s?&\"'()\[\]]+|[^/\s?&\"'()\[\]]+(?=/))", re.IGNORECASE)
 _DISCORD_WEBHOOK_RE = re.compile(r"(/api/webhooks/[^/\s?&\"'()\[\]]+/)[^/\s?&\"'()\[\]]+", re.IGNORECASE)

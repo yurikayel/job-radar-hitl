@@ -96,7 +96,7 @@ MUTANTS: tuple[Mutant, ...] = (
     ),
     Mutant(
         "disable_cited_scope_inflation",
-        "    findings.extend(detect_scope_inflation(text, cited_blobs))",
+        "    findings.extend(detect_scope_inflation(plain, cited_blobs))",
         "    pass",
         critical=True,
     ),
@@ -138,7 +138,7 @@ MUTANTS: tuple[Mutant, ...] = (
     ),
     Mutant(
         "disable_cited_role_drift",
-        "    findings.extend(detect_role_drift(text, cited_blobs))",
+        "    findings.extend(detect_role_drift(plain, cited_blobs))",
         "    pass",
         critical=True,
         pytest_target="tests/test_retrieval_and_llm.py::test_role_and_years_drift_guard_en_and_pt",

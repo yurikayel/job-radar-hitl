@@ -45,6 +45,9 @@ jobs:
       - name: Run offline retrieval ablation gate (BM25 vs Dense vs Hybrid RRF)
         run: python evals/ablate_retrieval.py --check
 
+      - name: Run offline indirect prompt-injection red-team gate (100% block rate)
+        run: python evals/red_team_prompt_injection.py --check
+
       - name: Run deterministic pipeline benchmark gate (no wall-clock assertions)
         run: python evals/benchmark.py --iterations 5 --check
 

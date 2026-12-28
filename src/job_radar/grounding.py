@@ -23,6 +23,7 @@ from .grounding_rules import (
     SENIOR_ROLE_RE,
     SPELLED_METRIC_RE,
     YEARS_COUNT_RE,
+    normalize_for_audit,
     normalize_phrase,
     strip_accents,
 )
@@ -66,7 +67,7 @@ def _collect_strings(obj: Any, out: list[str]) -> None:
 
 def _strip_html(raw: str) -> str:
     no_blocks = re.sub(r"<(style|script)\b[^>]*>.*?</\1>", " ", raw, flags=re.I | re.S)
-    return re.sub(r"<[^>]+>", " ", html.unescape(no_blocks))
+    return normalize_for_audit(re.sub(r"<[^>]+>", " ", html.unescape(no_blocks)))
 
 
 def _norm_num(token: str) -> str:
@@ -130,8 +131,8 @@ def _find_unauthorized_metrics(plain: str, allowed_nums: set[str], allowed_spell
 
 def detect_scope_inflation(claim_text: str, source_texts: list[str]) -> list[str]:
     """Flag inflated ownership/leadership verbs absent from cited or company source text."""
-    claim_norm = strip_accents(claim_text).lower()
-    src_norm = " ".join(strip_accents(t).lower() for t in source_texts)
+    claim_norm = strip_accents(normalize_for_audit(claim_text)).lower()
+    src_norm = " ".join(strip_accents(normalize_for_audit(t)).lower() for t in source_texts)
     has_founder_src = FOUNDER_SCOPE_RE.search(src_norm) is not None
     has_arch_src = has_founder_src or (ARCHITECT_SCOPE_RE.search(src_norm) is not None)
     findings: list[str] = []
@@ -161,8 +162,8 @@ def _append_unique(findings: list[str], tag: str) -> None:
 
 def detect_role_drift(claim_text: str, source_texts: list[str]) -> list[str]:
     """Flag inflated role/seniority titles or decade-level experience absent from source text."""
-    claim_norm = strip_accents(claim_text).lower()
-    src_norm = " ".join(strip_accents(t).lower() for t in source_texts)
+    claim_norm = strip_accents(normalize_for_audit(claim_text)).lower()
+    src_norm = " ".join(strip_accents(normalize_for_audit(t)).lower() for t in source_texts)
     findings: list[str] = []
     for match in ELEVATED_ROLE_RE.findall(claim_norm):
         phrase = normalize_phrase(match)
@@ -306,12 +307,13 @@ def audit_cited_claim(
     missing = [cid for cid in citations if cid not in chunk_texts]
     if missing:
         return [f"unknown_citation:{cid}" for cid in missing]
+    plain = normalize_for_audit(text)
     cited_blobs = [chunk_texts[cid] for cid in citations]
     allowed_nums = _numbers_from_texts(cited_blobs)
     allowed_spelled = _spelled_from_texts(cited_blobs)
-    findings = _find_unauthorized_metrics(text, allowed_nums, allowed_spelled)
-    findings.extend(detect_scope_inflation(text, cited_blobs))
-    findings.extend(detect_role_drift(text, cited_blobs))
+    findings = _find_unauthorized_metrics(plain, allowed_nums, allowed_spelled)
+    findings.extend(detect_scope_inflation(plain, cited_blobs))
+    findings.extend(detect_role_drift(plain, cited_blobs))
     _, corpus_low = _verified_entities(profile)
-    findings.extend(_find_undeclared_skills(text, corpus_low))
+    findings.extend(_find_undeclared_skills(plain, corpus_low))
     return list(dict.fromkeys(findings))

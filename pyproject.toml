@@ -45,6 +45,7 @@ ignore = ["E501"]
 "evals/benchmark.py" = ["E402"]
 "evals/render_report_html.py" = ["E402"]
 "evals/ablate_retrieval.py" = ["E402"]
+"evals/red_team_prompt_injection.py" = ["E402"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
