@@ -2,7 +2,7 @@
 
 ## Repository Visibility & History Notice
 
-This repository **remains private** (`isPrivate: true`) until the initial commit (`68b9329`) is purged from git history. Do not mirror, fork publicly, or flip repository visibility until every item in [`docs/PUBLIC_RELEASE_CHECKLIST.md`](docs/PUBLIC_RELEASE_CHECKLIST.md) passes and the repository owner signs off explicitly.
+Option B (Clean Orphan Snapshot) has already been executed on `main` (clean orphan root `7d491c5`, initial commit `68b9329` absent from `main`, 45/45 blobs clean). This repository **remains private** (`isPrivate: true`) pending server-side `refs/pull/*` and GitHub Actions log disposition. Do not mirror, fork publicly, or flip repository visibility until the repository owner signs off explicitly (see [`docs/PUBLIC_RELEASE_CHECKLIST.md`](docs/PUBLIC_RELEASE_CHECKLIST.md)).
 
 ## Threat Model & Controls
 
