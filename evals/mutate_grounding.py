@@ -281,7 +281,7 @@ MUTANTS: tuple[Mutant, ...] = (
         '    """Print current CRM summary and top 10 tracked jobs."""\n    db_file = _db_path()\n    if False:',
         critical=True,
         rel_path="src/job_radar/radar_vagas.py",
-        pytest_target="tests/test_cli_smoke.py::test_cli_status_and_funnel_json_on_uninitialized_db",
+        pytest_target="tests/test_cli_status_funnel.py::test_cli_status_and_funnel_json_on_uninitialized_db",
     ),
     Mutant(
         "grounding_rules_disable_unicode_normalization",
@@ -306,6 +306,14 @@ MUTANTS: tuple[Mutant, ...] = (
         critical=True,
         rel_path="src/job_radar/llm.py",
         pytest_target="tests/test_red_team_injection.py::test_source_id_allowlist_blocks_spoofed_and_metrics_todo_in_llm",
+    ),
+    Mutant(
+        "tailor_disable_source_id_allowlist",
+        "        validate_selected_source_ids(selected_ids, allowed)",
+        "        pass",
+        critical=True,
+        rel_path="src/job_radar/tailor.py",
+        pytest_target="tests/test_red_team_injection.py::test_tailor_blocks_spoofed_and_metrics_todo_source_ids_before_pdf",
     ),
 )
 
