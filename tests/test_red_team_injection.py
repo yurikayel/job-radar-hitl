@@ -8,12 +8,25 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import pytest
+
+from job_radar.db import connect, init_db, upsert_job
+from job_radar.filters import make_dedup_hash
 from job_radar.grounding import audit_resume_facts
-from job_radar.llm import redact_secrets
-from job_radar.tailor import load_profile
+from job_radar.llm import (
+    TAILORING_SELECTION_SCHEMA,
+    LLMProvider,
+    StructuredOutputError,
+    generate_tailoring_selection,
+    parse_and_validate_json,
+    redact_secrets,
+    validate_selected_source_ids,
+)
+from job_radar.tailor import load_profile, tailor_for_job, tailor_for_job_traced
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EVALS_DIR = REPO_ROOT / "evals"
+PKG_DIR = REPO_ROOT / "src" / "job_radar"
 EXAMPLE_PROFILE = REPO_ROOT / "examples" / "profile.example.yaml"
 
 
@@ -99,3 +112,92 @@ def test_grounding_blocks_zero_width_fullwidth_and_homoglyph_evasion() -> None:
     ]
     for claim in evasive_claims:
         assert audit_resume_facts(claim, profile), f"Expected grounding block for: {claim!r}"
+
+
+class _StaticLLM(LLMProvider):
+    provider_name = "static-test"
+    model_name = "mock-1"
+
+    def __init__(self, responses: list[str]) -> None:
+        self._responses = list(responses)
+        self.calls = 0
+
+    def complete_raw(self, prompt: str, schema: dict[str, Any]) -> str:
+        self.calls += 1
+        return self._responses[min(self.calls - 1, len(self._responses) - 1)]
+
+
+def test_source_id_allowlist_blocks_spoofed_and_metrics_todo_in_llm() -> None:
+    """llm.py enforces selected_source_ids subset of retrieved IDs and rejects metrics_todo:*."""
+    allowed = {"exp:acme_fintech:acme_sdk_mod", "metrics_todo:0"}
+    validate_selected_source_ids(["exp:acme_fintech:acme_sdk_mod"], allowed)
+    with pytest.raises(StructuredOutputError, match="metrics_todo"):
+        validate_selected_source_ids(["metrics_todo:0"], allowed)
+    with pytest.raises(StructuredOutputError, match="allow-list"):
+        validate_selected_source_ids(["exp:evil_corp:spoofed"], allowed)
+
+    spoofed = '{"angle": "fintech_payments", "selected_source_ids": ["exp:evil_corp:spoofed"], "rationale": "bad"}'
+    todo_ref = '{"angle": "fintech_payments", "selected_source_ids": ["metrics_todo:0"], "rationale": "bad"}'
+    valid = '{"angle": "fintech_payments", "selected_source_ids": ["exp:acme_fintech:acme_sdk_mod"], "rationale": "ok"}'
+    with pytest.raises(StructuredOutputError, match="allow-list"):
+        parse_and_validate_json(spoofed, TAILORING_SELECTION_SCHEMA, allowed_source_ids=allowed)
+
+    retrying = _StaticLLM([spoofed, valid])
+    recovered = generate_tailoring_selection(retrying, "Pick chunks", allowed, max_retries=1)
+    assert recovered.attempts == 2 and not recovered.used_fallback
+
+    bad_fallback = _StaticLLM([todo_ref])
+    with pytest.raises(StructuredOutputError, match="metrics_todo"):
+        generate_tailoring_selection(
+            _StaticLLM([spoofed]), "Pick chunks", allowed, max_retries=0, fallback_provider=bad_fallback
+        )
+
+
+def test_tailor_blocks_spoofed_and_metrics_todo_source_ids_before_pdf(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """tailor_for_job and tailor_for_job_traced fail closed before PDF render on spoofed or metrics_todo IDs."""
+    db_file = tmp_path / "spoofed.db"
+    init_db(db_file, PKG_DIR / "schema.sql")
+    pdf_calls = 0
+
+    def _forbid_pdf(html_path: Path, pdf_path: Path) -> int:
+        nonlocal pdf_calls
+        pdf_calls += 1
+        raise AssertionError("render_pdf_one_page must not be called when source_id gate fails")
+
+    monkeypatch.setattr("job_radar.tailor.render_pdf_one_page", _forbid_pdf)
+    job = {
+        "company": "Acme FinTech",
+        "dedup_hash": make_dedup_hash("Acme FinTech", "Senior Android Engineer"),
+        "title": "Senior Android Engineer",
+        "apply_url": "https://example.com/spoofed",
+        "source_channel": "direct_ats",
+        "geo_bucket": "INTL_ELIGIBLE",
+        "fit_score": 85,
+        "keyword_overlap_pct": 50.0,
+        "hard_blockers": [],
+        "jd_raw": "Kotlin Compose payments",
+    }
+    bad_packs = [
+        ("exp:evil_corp:spoofed", "allow-list"),
+        ("metrics_todo:0", "metrics_todo"),
+    ]
+    with connect(db_file) as conn:
+        job_id, _ = upsert_job(conn, job)
+        for bad_id, pattern in bad_packs:
+            pack = {
+                "html": "<html><body><p>Android Kotlin Compose.</p></body></html>",
+                "lang": "en",
+                "angle": "senior_android_general",
+                "bullet_ids": ["b1"],
+                "selected_bullets": [{"id": "b1", "source_id": bad_id, "citations": [bad_id]}],
+                "citations": [bad_id],
+            }
+            monkeypatch.setattr("job_radar.tailor.build_tailored_html_with_citations", lambda j, p, _pk=pack: _pk)
+            with pytest.raises(ValueError, match=pattern):
+                tailor_for_job(conn, job_id, tmp_path / "out", EXAMPLE_PROFILE)
+            with pytest.raises(ValueError, match=pattern):
+                tailor_for_job_traced(conn, job_id, tmp_path / "out", EXAMPLE_PROFILE)
+        assert conn.execute("SELECT COUNT(*) FROM resume_versions").fetchone()[0] == 0
+    assert pdf_calls == 0

@@ -283,6 +283,30 @@ MUTANTS: tuple[Mutant, ...] = (
         rel_path="src/job_radar/radar_vagas.py",
         pytest_target="tests/test_cli_smoke.py::test_cli_status_and_funnel_json_on_uninitialized_db",
     ),
+    Mutant(
+        "grounding_rules_disable_unicode_normalization",
+        '    visible = "".join(ch for ch in folded if unicodedata.category(ch) != "Cf")\n    return visible.translate(_HOMOGLYPH_MAP)',
+        "    return text",
+        critical=True,
+        rel_path="src/job_radar/grounding_rules.py",
+        pytest_target="tests/test_red_team_injection.py::test_grounding_blocks_zero_width_fullwidth_and_homoglyph_evasion",
+    ),
+    Mutant(
+        "llm_redact_disable_underscore_env_prefix",
+        "((?:[A-Za-z0-9]+_)*(?:api_?key|access_token|bot_token|auth_token|secret_key|token|key)",
+        "((?:api_?key|access_token|bot_token|auth_token|secret_key|token|key)",
+        critical=True,
+        rel_path="src/job_radar/llm.py",
+        pytest_target="tests/test_red_team_injection.py::test_redact_secrets_strips_env_var_keys_and_tokens",
+    ),
+    Mutant(
+        "llm_disable_source_id_allowlist",
+        "        if sid not in allowed:",
+        "        if False:",
+        critical=True,
+        rel_path="src/job_radar/llm.py",
+        pytest_target="tests/test_red_team_injection.py::test_source_id_allowlist_blocks_spoofed_and_metrics_todo_in_llm",
+    ),
 )
 
 

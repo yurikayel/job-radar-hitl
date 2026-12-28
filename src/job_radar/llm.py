@@ -7,6 +7,7 @@ import os
 import re
 import time
 from abc import ABC, abstractmethod
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Any
 
@@ -104,8 +105,25 @@ def _validate_object(obj: dict[str, Any], schema: dict[str, Any], path: str) -> 
             _validate_value(obj[key], sub_schema, f"{path}.{key}")
 
 
-def parse_and_validate_json(raw_text: str, schema: dict[str, Any]) -> dict[str, Any]:
-    """Parse JSON string and strictly validate against a JSON Schema subset."""
+def validate_selected_source_ids(
+    selected_source_ids: list[str],
+    allowed_source_ids: Collection[str],
+) -> None:
+    """Reject metrics_todo:* citations and any source_id absent from the retrieved allow-list."""
+    allowed = {sid for sid in allowed_source_ids if not sid.startswith("metrics_todo:")}
+    for sid in selected_source_ids:
+        if sid.startswith("metrics_todo:"):
+            raise StructuredOutputError(f"Disallowed metrics_todo citation: '{sid}'")
+        if sid not in allowed:
+            raise StructuredOutputError(f"Unknown source_id not in retrieved allow-list: '{sid}'")
+
+
+def parse_and_validate_json(
+    raw_text: str,
+    schema: dict[str, Any],
+    allowed_source_ids: Collection[str] | None = None,
+) -> dict[str, Any]:
+    """Parse JSON string and strictly validate against a JSON Schema subset and optional source_id allow-list."""
     try:
         parsed = json.loads(raw_text)
     except json.JSONDecodeError as exc:
@@ -113,6 +131,10 @@ def parse_and_validate_json(raw_text: str, schema: dict[str, Any]) -> dict[str, 
     if not isinstance(parsed, dict):
         raise StructuredOutputError("Top-level structured output must be a JSON object.")
     _validate_value(parsed, schema, "$")
+    if allowed_source_ids is not None:
+        raw_ids = parsed.get("selected_source_ids")
+        if isinstance(raw_ids, list) and all(isinstance(item, str) for item in raw_ids):
+            validate_selected_source_ids(raw_ids, allowed_source_ids)
     return parsed
 
 
@@ -223,12 +245,36 @@ def _attempt_fallback(
     prompt: str,
     schema: dict[str, Any],
     attempts: int,
+    allowed_source_ids: Collection[str] | None = None,
 ) -> LLMResponse:
     if fallback_provider is None:
         raise StructuredOutputError(f"Structured output failed after {attempts} attempts.")
     raw = fallback_provider.complete_raw(prompt, schema)
-    parsed = parse_and_validate_json(raw, schema)
+    parsed = parse_and_validate_json(raw, schema, allowed_source_ids=allowed_source_ids)
     return LLMResponse(fallback_provider.provider_name, fallback_provider.model_name, parsed, raw, attempts, True)
+
+
+def _run_structured_retries(
+    provider: LLMProvider,
+    prompt: str,
+    schema: dict[str, Any],
+    max_retries: int,
+    allowed_source_ids: Collection[str] | None,
+) -> tuple[LLMResponse | None, Exception | None]:
+    last_error: Exception | None = None
+    active_prompt = prompt
+    for attempt in range(1, max_retries + 2):
+        try:
+            raw = provider.complete_raw(active_prompt, schema)
+            parsed = parse_and_validate_json(raw, schema, allowed_source_ids=allowed_source_ids)
+            return LLMResponse(provider.provider_name, provider.model_name, parsed, raw, attempt, False), None
+        except (StructuredOutputError, httpx.HTTPError, RuntimeError, KeyError, IndexError) as exc:
+            last_error = exc
+            safe_exc = redact_secrets(str(exc))
+            active_prompt = f"{prompt}\n\nPrevious attempt failed validation: {safe_exc}. Return strictly valid JSON."
+            if attempt <= max_retries and isinstance(exc, httpx.HTTPError):
+                time.sleep(0.05 * attempt)
+    return None, last_error
 
 
 def generate_structured_with_retry(
@@ -239,23 +285,32 @@ def generate_structured_with_retry(
     fallback_provider: LLMProvider | None = None,
 ) -> LLMResponse:
     """Invoke provider with controlled retries, schema validation, and optional deterministic fallback."""
-    last_error: Exception | None = None
-    active_prompt = prompt
-    for attempt in range(1, max_retries + 2):
-        try:
-            raw = provider.complete_raw(active_prompt, schema)
-            parsed = parse_and_validate_json(raw, schema)
-            return LLMResponse(provider.provider_name, provider.model_name, parsed, raw, attempt, False)
-        except (StructuredOutputError, httpx.HTTPError, RuntimeError, KeyError, IndexError) as exc:
-            last_error = exc
-            safe_exc = redact_secrets(str(exc))
-            active_prompt = f"{prompt}\n\nPrevious attempt failed validation: {safe_exc}. Return strictly valid JSON."
-            if attempt <= max_retries and isinstance(exc, httpx.HTTPError):
-                time.sleep(0.05 * attempt)
+    response, last_error = _run_structured_retries(provider, prompt, schema, max_retries, None)
+    if response is not None:
+        return response
     if fallback_provider is not None:
         return _attempt_fallback(fallback_provider, prompt, schema, max_retries + 1)
     raise StructuredOutputError(
         f"Structured output failed after {max_retries + 1} attempts: {redact_secrets(str(last_error))}"
+    )
+
+
+def generate_tailoring_selection(
+    provider: LLMProvider,
+    prompt: str,
+    allowed_source_ids: Collection[str],
+    max_retries: int = 2,
+    fallback_provider: LLMProvider | None = None,
+) -> LLMResponse:
+    """Select tailoring source_ids with schema validation and strict allow-list enforcement."""
+    schema = TAILORING_SELECTION_SCHEMA
+    response, last_error = _run_structured_retries(provider, prompt, schema, max_retries, allowed_source_ids)
+    if response is not None:
+        return response
+    if fallback_provider is not None:
+        return _attempt_fallback(fallback_provider, prompt, schema, max_retries + 1, allowed_source_ids)
+    raise StructuredOutputError(
+        f"Tailoring selection failed after {max_retries + 1} attempts: {redact_secrets(str(last_error))}"
     )
 
 

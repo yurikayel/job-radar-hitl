@@ -14,7 +14,8 @@ import yaml
 
 from .db import get_job_by_id, record_resume_version
 from .grounding import audit_resume_facts, extract_allowed_numbers
-from .retrieval import EvidenceItem, HybridRetriever
+from .llm import StructuredOutputError, validate_selected_source_ids
+from .retrieval import EvidenceItem, HybridRetriever, chunk_profile
 from .telemetry import Tracer, write_spans_jsonl
 
 __all__ = [
@@ -29,6 +30,7 @@ __all__ = [
     "slugify",
     "tailor_for_job",
     "tailor_for_job_traced",
+    "validate_pack_source_ids",
 ]
 
 PT_SIGNAL_RE = re.compile(
@@ -165,6 +167,7 @@ def _build_experiences(
         selected.extend(ranked)
         role = exp.get(role_key) or exp.get("role_en", "")
         blocks.append(_render_entry(role, exp.get("company", ""), exp.get("period", ""), ranked))
+    validate_selected_source_ids([cid for item in selected for cid in item["citations"]], set(evidence_map))
     return "\n\n".join(blocks), selected
 
 
@@ -338,6 +341,23 @@ def _build_tailor_result(
     }
 
 
+def validate_pack_source_ids(pack: dict[str, Any], profile: dict[str, Any]) -> None:
+    """Reject metrics_todo:* or unknown source_ids in a tailoring pack before audit or PDF render."""
+    lang = str(pack.get("lang") or "en")
+    allowed = {chunk.source_id for chunk in chunk_profile(profile, lang=lang)}
+    selected_ids = list(pack.get("citations") or [])
+    for bullet in pack.get("selected_bullets") or []:
+        if isinstance(bullet, dict):
+            selected_ids.extend(bullet.get("citations") or [])
+            sid = bullet.get("source_id")
+            if isinstance(sid, str):
+                selected_ids.append(sid)
+    try:
+        validate_selected_source_ids(selected_ids, allowed)
+    except StructuredOutputError as exc:
+        raise ValueError(f"Source ID gate failed! {exc}") from exc
+
+
 def tailor_for_job_traced(
     conn: Any,
     job_id: int,
@@ -354,6 +374,7 @@ def tailor_for_job_traced(
         profile = load_profile(profile_path)
         with tracer.span("retrieve", {"job_id": job_id}) as attrs:
             pack = build_tailored_html_with_citations(job, profile)
+            validate_pack_source_ids(pack, profile)
             attrs["citations"] = len(pack["citations"])
         with tracer.span("grounding_audit", {"job_id": job_id}) as attrs:
             unauthorized = audit_resume_facts(pack["html"], profile)
@@ -384,6 +405,7 @@ def tailor_for_job(
         raise ValueError(f"Job ID {job_id} not found")
     profile = load_profile(profile_path)
     pack = build_tailored_html_with_citations(job, profile)
+    validate_pack_source_ids(pack, profile)
     unauthorized = audit_resume_facts(pack["html"], profile)
     if unauthorized:
         raise ValueError(f"Fact audit failed! Unauthorized facts: {unauthorized}")
