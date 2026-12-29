@@ -4,6 +4,10 @@ Local-first, **human-in-the-loop** applied AI job discovery, hybrid RAG resume t
 
 > **Safety & Ethics Guarantee:** Zero auto-apply. Zero credential scraping. Zero anti-bot or CAPTCHA bypass. Every external submission, email, and LinkedIn message is reviewed and sent manually by the human operator.
 
+![Offline deterministic evaluation dashboard showing 110 cases passing all gates](docs/assets/eval-dashboard.png)
+
+*Screenshot of the self-contained offline evaluation dashboard ([`examples/output/eval_dashboard_sample.html`](examples/output/eval_dashboard_sample.html)) generated deterministically against the synthetic `Alex Rivera` profile (`dataset_version` `2.2.0`, zero external network calls or live APIs).*
+
 ## Offline-First vs. Optional API Adapters
 
 This repository is engineered to be **100% deterministic, testable, and runnable offline in CI** (zero GPUs, zero paid API calls):
@@ -134,7 +138,7 @@ python evals/mutate_grounding.py
 
 - Evaluation Report: [`examples/output/eval_report_sample.md`](examples/output/eval_report_sample.md)
 - Offline HTML Evaluation Dashboard (110 cases, `2.2.0`): [`examples/output/eval_dashboard_sample.html`](examples/output/eval_dashboard_sample.html)
-- Benchmark Sample (30 offline iterations; `end_to_end` p50 `14.368 ms`, p95 `17.151 ms`, `pdf_render` skipped): [`examples/output/benchmark_sample.md`](examples/output/benchmark_sample.md)
+- Benchmark Sample (5 offline iterations; `end_to_end` p50 `18.665 ms`, p95 `26.241 ms`, `pdf_render` skipped): [`examples/output/benchmark_sample.md`](examples/output/benchmark_sample.md)
 - Hybrid Retrieval & Structured Selection: [`examples/output/retrieval_sample.md`](examples/output/retrieval_sample.md)
 - Retrieval Ablation Matrix (BM25 vs Local TF-IDF Dense vs Hybrid RRF): [`examples/output/ablation_sample.md`](examples/output/ablation_sample.md)
 - Indirect Prompt-Injection Red-Team Report (17 fictional cases, offline deterministic layers): [`examples/output/red_team_sample.md`](examples/output/red_team_sample.md)
