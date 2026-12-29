@@ -13,6 +13,7 @@ from typing import Any
 
 import httpx
 
+from .grounding_rules import is_metrics_todo_id
 from .retrieval import EvidenceItem
 
 TAILORING_SELECTION_SCHEMA: dict[str, Any] = {
@@ -105,14 +106,23 @@ def _validate_object(obj: dict[str, Any], schema: dict[str, Any], path: str) -> 
             _validate_value(obj[key], sub_schema, f"{path}.{key}")
 
 
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    obj: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in obj:
+            raise StructuredOutputError(f"Duplicate JSON key '{key}' in structured output.")
+        obj[key] = value
+    return obj
+
+
 def validate_selected_source_ids(
     selected_source_ids: list[str],
     allowed_source_ids: Collection[str],
 ) -> None:
-    """Reject metrics_todo:* citations and any source_id absent from the retrieved allow-list."""
-    allowed = {sid for sid in allowed_source_ids if not sid.startswith("metrics_todo:")}
+    """Reject metrics_todo:* citations (including obfuscated variants) and unknown source_ids."""
+    allowed = {sid for sid in allowed_source_ids if not is_metrics_todo_id(sid)}
     for sid in selected_source_ids:
-        if sid.startswith("metrics_todo:"):
+        if is_metrics_todo_id(sid):
             raise StructuredOutputError(f"Disallowed metrics_todo citation: '{sid}'")
         if sid not in allowed:
             raise StructuredOutputError(f"Unknown source_id not in retrieved allow-list: '{sid}'")
@@ -125,7 +135,7 @@ def parse_and_validate_json(
 ) -> dict[str, Any]:
     """Parse JSON string and strictly validate against a JSON Schema subset and optional source_id allow-list."""
     try:
-        parsed = json.loads(raw_text)
+        parsed = json.loads(raw_text, object_pairs_hook=_reject_duplicate_keys)
     except json.JSONDecodeError as exc:
         raise StructuredOutputError(f"Invalid JSON from LLM provider: {exc}") from exc
     if not isinstance(parsed, dict):

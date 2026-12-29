@@ -228,11 +228,29 @@ _HOMOGLYPH_MAP = str.maketrans(
 )
 
 
+BIDI_CONTROL_RE = re.compile(r"[\u202a-\u202e\u2066-\u2069\u200e\u200f\u061c]")
+
+
+def has_bidi_controls(text: str) -> bool:
+    """Return True if text contains Unicode bidirectional override, isolate, or mark controls."""
+    return BIDI_CONTROL_RE.search(text) is not None
+
+
+def strip_invisible_controls(text: str) -> str:
+    """Remove Unicode format (Cf) characters including zero-width and bidi controls."""
+    return "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
+
+
 def normalize_for_audit(text: str) -> str:
     """Fold NFKC compatibility forms, strip invisible Cf chars, and map common homoglyphs."""
     folded = unicodedata.normalize("NFKC", text)
     visible = "".join(ch for ch in folded if unicodedata.category(ch) != "Cf")
     return visible.translate(_HOMOGLYPH_MAP)
+
+
+def is_metrics_todo_id(source_id: str) -> bool:
+    """Return True for metrics_todo:* IDs including case, whitespace, NFKC, and Cf variants."""
+    return normalize_for_audit(source_id).strip().lower().startswith("metrics_todo:")
 
 
 def strip_accents(text: str) -> str:

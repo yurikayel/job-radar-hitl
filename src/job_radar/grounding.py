@@ -23,6 +23,8 @@ from .grounding_rules import (
     SENIOR_ROLE_RE,
     SPELLED_METRIC_RE,
     YEARS_COUNT_RE,
+    has_bidi_controls,
+    is_metrics_todo_id,
     normalize_for_audit,
     normalize_phrase,
     strip_accents,
@@ -288,7 +290,8 @@ def audit_resume_facts(rendered_text: str, profile: dict[str, Any]) -> list[str]
     allowed_spelled = _spelled_from_texts(texts)
     companies, corpus_low = _verified_entities(profile)
 
-    findings = _find_unauthorized_metrics(plain, allowed_nums, allowed_spelled)
+    findings = ["bidi_control_chars"] if has_bidi_controls(html.unescape(rendered_text)) else []
+    findings.extend(_find_unauthorized_metrics(plain, allowed_nums, allowed_spelled))
     findings.extend(detect_scope_inflation(plain, texts))
     findings.extend(detect_role_drift(plain, texts))
     findings.extend(_find_undeclared_skills(plain, corpus_low))
@@ -304,14 +307,15 @@ def audit_cited_claim(
     """Audit a single bullet strictly against the literal text of its cited source_ids."""
     if not citations:
         return ["missing_citations"]
-    missing = [cid for cid in citations if cid not in chunk_texts]
+    missing = [cid for cid in citations if cid not in chunk_texts or is_metrics_todo_id(cid)]
     if missing:
         return [f"unknown_citation:{cid}" for cid in missing]
     plain = normalize_for_audit(text)
     cited_blobs = [chunk_texts[cid] for cid in citations]
     allowed_nums = _numbers_from_texts(cited_blobs)
     allowed_spelled = _spelled_from_texts(cited_blobs)
-    findings = _find_unauthorized_metrics(plain, allowed_nums, allowed_spelled)
+    findings = ["bidi_control_chars"] if has_bidi_controls(text) else []
+    findings.extend(_find_unauthorized_metrics(plain, allowed_nums, allowed_spelled))
     findings.extend(detect_scope_inflation(plain, cited_blobs))
     findings.extend(detect_role_drift(plain, cited_blobs))
     _, corpus_low = _verified_entities(profile)

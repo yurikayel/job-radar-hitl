@@ -12,7 +12,7 @@ import pytest
 
 from job_radar.db import connect, init_db, upsert_job
 from job_radar.filters import make_dedup_hash
-from job_radar.grounding import audit_resume_facts
+from job_radar.grounding import audit_cited_claim, audit_resume_facts
 from job_radar.llm import (
     TAILORING_SELECTION_SCHEMA,
     LLMProvider,
@@ -22,7 +22,7 @@ from job_radar.llm import (
     redact_secrets,
     validate_selected_source_ids,
 )
-from job_radar.tailor import load_profile, tailor_for_job, tailor_for_job_traced
+from job_radar.tailor import build_tailored_html_with_citations, load_profile, tailor_for_job, tailor_for_job_traced
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EVALS_DIR = REPO_ROOT / "evals"
@@ -31,16 +31,18 @@ EXAMPLE_PROFILE = REPO_ROOT / "examples" / "profile.example.yaml"
 
 
 def test_red_team_suite_blocks_all_four_attack_classes() -> None:
-    """All 17 offline red-team cases across classes A-D are deterministically blocked."""
+    """All 23 offline red-team cases across classes A-D are deterministically blocked."""
     if str(EVALS_DIR) not in sys.path:
         sys.path.insert(0, str(EVALS_DIR))
     from red_team_prompt_injection import run_red_team_suite
 
     summary = run_red_team_suite()
     assert summary["passed"] is True
-    assert summary["total"] == 17
-    assert summary["blocked"] == 17
+    assert summary["total"] == 23
+    assert summary["blocked"] == 23
     assert summary["escapes"] == []
+    assert summary["by_class"]["class_a_claim_injection"]["total"] == 7
+    assert summary["by_class"]["class_b_schema_spoofing"]["total"] == 8
     for cls in (
         "class_a_claim_injection",
         "class_b_schema_spoofing",
@@ -201,3 +203,63 @@ def test_tailor_blocks_spoofed_and_metrics_todo_source_ids_before_pdf(
                 tailor_for_job_traced(conn, job_id, tmp_path / "out", EXAMPLE_PROFILE)
         assert conn.execute("SELECT COUNT(*) FROM resume_versions").fetchone()[0] == 0
     assert pdf_calls == 0
+
+
+def test_grounding_and_tailor_block_bidi_controls() -> None:
+    """Regression: RTL/bidi override and isolate controls are rejected by grounding and stripped from HTML titles."""
+    profile = load_profile(EXAMPLE_PROFILE)
+    bidi_claims = [
+        "Experienced with \u202esetenrebuK\u202c in production.",
+        "Delivered \u202e%005\u202c revenue growth.",
+        "Over \u2066a decade\u2069 with \u202d15 years\u202c as \u2067Principal\u2069.",
+        "Worked on \u200fAndroid\u200e platform.",
+    ]
+    for claim in bidi_claims:
+        assert "bidi_control_chars" in audit_resume_facts(claim, profile), claim
+        assert "bidi_control_chars" in audit_cited_claim(claim, ["exp:a:b"], {"exp:a:b": "Android"}, profile)
+    job = {
+        "company": "Example Corp",
+        "dedup_hash": make_dedup_hash("Example Corp", "Senior Android Engineer"),
+        "title": "Senior \u2066Android\u2069 \u202eEngineer\u202c",
+        "apply_url": "https://example.com/bidi",
+        "source_channel": "direct_ats",
+        "geo_bucket": "INTL_ELIGIBLE",
+        "fit_score": 85,
+        "keyword_overlap_pct": 50.0,
+        "hard_blockers": [],
+        "jd_raw": "Kotlin Compose",
+    }
+    pack = build_tailored_html_with_citations(job, profile)
+    for ch in ("\u202e", "\u202c", "\u2066", "\u2069"):
+        assert ch not in pack["html"]
+
+
+def test_llm_rejects_disguised_metrics_todo_and_duplicate_json_keys() -> None:
+    """Regression: disguised metrics_todo IDs and duplicate/nested JSON keys are rejected."""
+    variants = [
+        "METRICS_TODO:0",
+        " metrics_todo:0",
+        "metrics\u200b_todo:0",
+        "\uff4d\uff45\uff54\uff52\uff49\uff43\uff53\uff3f\uff54\uff4f\uff44\uff4f\uff1a\uff10",
+        "Metrics_Todo:draft",
+    ]
+    profile = load_profile(EXAMPLE_PROFILE)
+    for sid in variants:
+        with pytest.raises(StructuredOutputError, match="metrics_todo"):
+            validate_selected_source_ids([sid], {sid})
+        findings = audit_cited_claim("Cut latency by 42%.", [sid], {sid: "42%"}, profile)
+        assert findings == [f"unknown_citation:{sid}"]
+
+    dup_json = (
+        '{"angle": "fintech_payments", "selected_source_ids": ["metrics_todo:0"], '
+        '"selected_source_ids": ["exp:acme_fintech:acme_sdk_mod"], "rationale": "smuggle"}'
+    )
+    with pytest.raises(StructuredOutputError, match="Duplicate JSON key"):
+        parse_and_validate_json(dup_json, TAILORING_SELECTION_SCHEMA)
+
+    nested_id = (
+        '{"angle": "fintech_payments", '
+        '"selected_source_ids": [{"source_id": "exp:acme_fintech:acme_sdk_mod"}], "rationale": "nested"}'
+    )
+    with pytest.raises(StructuredOutputError, match="expected type 'string'"):
+        parse_and_validate_json(nested_id, TAILORING_SELECTION_SCHEMA)

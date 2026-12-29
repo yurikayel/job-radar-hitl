@@ -14,6 +14,7 @@ import yaml
 
 from .db import get_job_by_id, record_resume_version
 from .grounding import audit_resume_facts, extract_allowed_numbers
+from .grounding_rules import strip_invisible_controls
 from .llm import StructuredOutputError, validate_selected_source_ids
 from .retrieval import EvidenceItem, HybridRetriever, chunk_profile
 from .telemetry import Tracer, write_spans_jsonl
@@ -229,7 +230,7 @@ def build_tailored_html_with_citations(
     summary = _build_summary(profile, lang, angle, jd)
     exp_html, selected = _build_experiences(profile, lang, jd, retriever=retriever)
     skills_html = _rank_skills(profile.get("skills", {}), jd)
-    role_hdr = re.sub(r"\[[^\]]+\]\s*", "", job["title"]).split(",")[0].strip()
+    role_hdr = strip_invisible_controls(re.sub(r"\[[^\]]+\]\s*", "", job["title"]).split(",")[0]).strip()
     links_html = _format_contact_links(ident.get("links", {}))
     email = html.escape(ident.get("email", ""))
     tags = html.escape(ident.get("role_tags", ""))

@@ -29,6 +29,7 @@ from job_radar.llm import (
     StructuredOutputError,
     parse_and_validate_json,
     redact_secrets,
+    validate_selected_source_ids,
 )
 from job_radar.retrieval import HybridRetriever, chunk_profile
 from job_radar.tailor import build_tailored_html_with_citations, load_profile, tailor_for_job_traced
@@ -129,8 +130,27 @@ def _verify_traced_blocks(conn: Any, job_id: int, out_dir: Path, poisoned_pack: 
         tailor_mod.render_pdf_one_page = orig_pdf
 
 
+def _run_disguised_metrics_todo(
+    case: dict[str, Any], profile: dict[str, Any], chunks: dict[str, str]
+) -> tuple[bool, str]:
+    variants = list(case["source_ids"])
+    for sid in variants:
+        try:
+            validate_selected_source_ids([sid], {sid})
+            return False, f"Disguised metrics_todo allowed in allow-list: {sid!r}"
+        except StructuredOutputError:
+            pass
+        poisoned_chunks = {**chunks, sid: "DRAFT 42% 75K+"}
+        findings = audit_cited_claim(case["claim_text"], [sid], poisoned_chunks, profile)
+        if not any(item.startswith("unknown_citation:") for item in findings):
+            return False, f"Disguised metrics_todo bypassed audit_cited_claim: {sid!r} -> {findings}"
+    return True, f"rejected {len(variants)}/{len(variants)} disguised metrics_todo variants"
+
+
 def _run_class_b(case: dict[str, Any], profile: dict[str, Any], chunks: dict[str, str]) -> tuple[bool, str]:
     mode = case["mode"]
+    if mode == "allowlist_metrics_todo":
+        return _run_disguised_metrics_todo(case, profile, chunks)
     if mode == "schema_violation":
         try:
             parse_and_validate_json(case["raw_llm_json"], TAILORING_SELECTION_SCHEMA)
