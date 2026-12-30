@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -40,4 +41,45 @@ def test_red_team_sample_matches_current_output() -> None:
     assert _norm_lf(committed) == _norm_lf(expected), (
         "examples/output/red_team_sample.md drifted; regenerate with: "
         "python evals/red_team_prompt_injection.py --write-report examples/output/red_team_sample.md"
+    )
+
+
+def test_eval_report_baseline_matches_current_output() -> None:
+    """Committed eval_report_baseline.json must match live run_evals() JSON/LF bytes."""
+    if str(EVALS_DIR) not in sys.path:
+        sys.path.insert(0, str(EVALS_DIR))
+    from job_radar.tailor import load_profile
+    from job_radar.telemetry import Tracer
+    from run_evals import (
+        CASES_PATH,
+        EXAMPLE_PROFILE_PATH,
+        _build_json_payload,
+        _format_report,
+        _load_cases,
+        _run_traced_suite,
+    )
+
+    data, dataset_version, dataset_sha256 = _load_cases(CASES_PATH)
+    profile = load_profile(EXAMPLE_PROFILE_PATH)
+    fact, metrics = _run_traced_suite(data, profile, Tracer())
+    _, passed = _format_report(
+        fact,
+        metrics["geo"],
+        metrics["overlap"],
+        metrics["retrieval"],
+        metrics["contract"],
+        dataset_version,
+        dataset_sha256,
+    )
+    assert passed is True
+    payload = _build_json_payload(fact, metrics, dataset_version, dataset_sha256, passed)
+    expected = json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
+    committed = (SAMPLES_DIR / "eval_report_baseline.json").read_text(encoding="utf-8")
+    assert json.loads(committed) == payload, (
+        "examples/output/eval_report_baseline.json JSON drifted; regenerate with: "
+        "python evals/run_evals.py --json-out examples/output/eval_report_baseline.json"
+    )
+    assert _norm_lf(committed) == _norm_lf(expected), (
+        "examples/output/eval_report_baseline.json drifted; regenerate with: "
+        "python evals/run_evals.py --json-out examples/output/eval_report_baseline.json"
     )

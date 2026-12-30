@@ -315,6 +315,38 @@ MUTANTS: tuple[Mutant, ...] = (
         rel_path="src/job_radar/tailor.py",
         pytest_target="tests/test_red_team_injection.py::test_tailor_blocks_spoofed_and_metrics_todo_source_ids_before_pdf",
     ),
+    Mutant(
+        "diff_evals_disable_f1_regression",
+        '    if float(curr_fact["f1"]) < float(base_fact["f1"]) - tolerance:',
+        "    if False:",
+        critical=True,
+        rel_path="evals/diff_evals.py",
+        pytest_target="tests/test_eval_diff.py::test_f1_regression_fails_and_respects_tolerance",
+    ),
+    Mutant(
+        "diff_evals_disable_fpr_regression",
+        '    if float(curr_fact["fpr"]) > float(base_fact["fpr"]) + tolerance:',
+        "    if False:",
+        critical=True,
+        rel_path="evals/diff_evals.py",
+        pytest_target="tests/test_eval_diff.py::test_fpr_regression_fails_and_respects_tolerance",
+    ),
+    Mutant(
+        "diff_evals_disable_critical_escapes",
+        '    escapes = curr_fact["critical_escapes"]\n    if escapes:',
+        '    escapes = curr_fact["critical_escapes"]\n    if False:',
+        critical=True,
+        rel_path="evals/diff_evals.py",
+        pytest_target="tests/test_eval_diff.py::test_critical_escape_fails_even_when_rates_match",
+    ),
+    Mutant(
+        "diff_evals_disable_missing_key_fail_closed",
+        '    errors = validate_report(baseline, "baseline") + validate_report(current, "current")\n    if errors:',
+        '    errors = validate_report(baseline, "baseline") + validate_report(current, "current")\n    if False:',
+        critical=True,
+        rel_path="evals/diff_evals.py",
+        pytest_target="tests/test_eval_diff.py::test_missing_keys_and_invalid_types_fail_closed",
+    ),
 )
 
 
