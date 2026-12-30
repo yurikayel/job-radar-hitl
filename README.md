@@ -95,14 +95,15 @@ job-radar track 1 --stage APPLIED --channel ATS_DIRECT
 
 ## Quality Gates & Evals
 
-Run linting, formatting, strict typing, unit/integration/security/CLI/AST tests (**72 tests**), the 110-case versioned eval suite, the offline retrieval ablation gate, the 23-case indirect prompt-injection red-team gate, the offline HTML dashboard, the deterministic offline benchmark gate, and the **41-mutant** isolated mutation gate:
+Run linting, formatting, strict typing, unit/integration/security/CLI/AST tests (**81 tests**), the 110-case versioned eval suite + baseline regression diff gate, the offline retrieval ablation gate, the 23-case indirect prompt-injection red-team gate, the offline HTML dashboard, the deterministic offline benchmark gate, and the **41-mutant** isolated mutation gate:
 
 ```bash
 ruff check .
 ruff format --check .
 mypy src/job_radar
 pytest -v
-python evals/run_evals.py
+python evals/run_evals.py --json-out data/eval_report.json
+python evals/diff_evals.py --baseline examples/output/eval_report_baseline.json --current data/eval_report.json
 python evals/ablate_retrieval.py --check
 python evals/red_team_prompt_injection.py --check
 python evals/render_report_html.py
@@ -124,11 +125,13 @@ python evals/mutate_grounding.py
 | `tests/test_llm_and_tailor.py` | Structured LLM retry/fallback/validation, `source_id` citations, cross-company audit, grounding hard-block before PDF, `pages == 1`, `redact_secrets()`, API error secret redaction | 100% pass |
 | `tests/test_retrieval_ablation.py` | Offline retrieval ablation metric math (Recall@1/3, MRR, NDCG@3), real `mode` switching, EN→EN/PT→EN split, determinism, `--check` floor & regression gates | 100% pass |
 | `tests/test_red_team_injection.py` | Offline indirect prompt-injection red-team suite (all 4 attack classes, `--check` failure on escape), env-var secret redaction, zero-width/fullwidth/homoglyph/bidi grounding & HTML-title regressions, disguised `metrics_todo` & duplicate/nested JSON key rejections, `source_id` allow-list enforcement in `llm.py` and `tailor.py` | 100% pass |
+| `tests/test_eval_diff.py` | Deterministic `diff_evals.py` regression gate tests (zero-regression pass, F1/FPR/Recall@3/category drops, critical-escape fail, missing-key/invalid-type fail-closed, deterministic JSON/Markdown with zero absolute paths, CLI smoke) | 100% pass |
 | `tests/test_sample_drift.py` | Deterministic byte-for-byte (LF/CRLF-normalized) sample-drift guard for committed `examples/output/ablation_sample.md` and `examples/output/red_team_sample.md` | 100% pass |
 | `tests/test_telemetry.py` | JSON spans (list/callback/JSONL), error/skipped status, p50/p95, cost estimator | 100% pass |
 | `tests/test_pii_guard.py` | All repo text files (one-way SHA-256 digests, emails, tax ID, local paths) | 0 violations |
 | `tests/test_ast_quality.py` | `src/job_radar/*.py` AST metrics | <=30 LLOC/func, <=5 params, <=4 nesting, <=350 LLOC/mod |
 | `evals/run_evals.py` | 110 fact-audit cases (TP=83, FP=0, TN=27, FN=0) + geo + overlap + 9-case PT↔EN Recall@3 + 8-case contract/modality (`dataset_version` `2.2.0` + SHA-256) | `>= 104`, `F1 >= 0.90`, `FPR <= 10%`, `0` critical escapes |
+| `evals/diff_evals.py` | Deterministic JSON/Markdown comparison of candidate `eval_report.json` against committed `examples/output/eval_report_baseline.json` (zero absolute paths, `sort_keys=True`, fail-closed on missing keys) | Exit `0`, no F1/FPR/Recall@3/category drops, `0` critical escapes |
 | `evals/ablate_retrieval.py --check` | Offline BM25 vs Local TF-IDF Dense vs Hybrid RRF across 9 queries (4 EN→EN, 5 PT→EN): unfiltered Hybrid `R@1=0.8889`, `R@3=1.0000`, `MRR=0.9444`, `NDCG@3=0.9590` vs Dense `R@1=0.7778`, `MRR=0.8889`, `NDCG@3=0.9180`; filtered `experience_bullet` all modes `1.0000` | `Recall@3 >= 1.0`, `MRR >= 0.90`, `>=` single-mode baselines |
 | `evals/red_team_prompt_injection.py --check` | 23 fictional adversarial cases across 4 classes (JD/Unicode/bidi claim injection, schema/nested-JSON/duplicate-key/disguised-`metrics_todo` spoofing, HTML/XSS & URL injection, secret/env & `metrics_todo` exfiltration); tests deterministic offline defense layers, not live LLM jailbreak robustness | `100%` block rate, `0` critical escapes |
 | `evals/render_report_html.py` | Self-contained offline HTML dashboard (zero CDN/JS, strict `html.escape`, confusion matrix + category bars) | Exit `0`, all gates pass |
@@ -170,6 +173,7 @@ job-radar-hitl/
 │   ├── ablate_retrieval.py         # Offline BM25 vs Dense vs Hybrid RRF ablation gate
 │   ├── benchmark.py                # Deterministic p50/p95 latency & estimated cost harness
 │   ├── cases.json                  # 110 fact-audit (EN/PT-BR/1p scope/role drift/pos) + geo + overlap + 9 PT↔EN RAG + 8 contract
+│   ├── diff_evals.py               # Deterministic eval baseline comparison & regression gate
 │   ├── mutate_grounding.py         # Isolated temp-copy mutation testing gate (>= 90%, 41 mutants)
 │   ├── red_team_cases.json         # 23 fictional adversarial cases across 4 attack classes (EN/PT-BR)
 │   ├── red_team_prompt_injection.py # Offline deterministic prompt-injection red-team gate
@@ -180,6 +184,7 @@ job-radar-hitl/
 │   │   ├── ablation_sample.md      # Real sample output from ablate_retrieval.py
 │   │   ├── benchmark_sample.md     # Real sample output from benchmark.py
 │   │   ├── eval_dashboard_sample.html # Real offline HTML dashboard from render_report_html.py
+│   │   ├── eval_report_baseline.json # Committed deterministic JSON baseline from run_evals.py
 │   │   ├── eval_report_sample.md   # Real sample output from run_evals.py
 │   │   ├── red_team_sample.md      # Real sample output from red_team_prompt_injection.py
 │   │   └── retrieval_sample.md     # Real sample output from HybridRetriever + offline LLM
@@ -205,6 +210,7 @@ job-radar-hitl/
     ├── test_cli_smoke.py           # Offline CLI smoke, doctor & benchmark --check gate tests
     ├── test_cli_status_funnel.py   # Offline status/funnel --json & corrupt-DB regression tests
     ├── test_doctor.py              # Read-only doctor edge-case unit tests (schema, permissions)
+    ├── test_eval_diff.py           # Deterministic eval baseline diff & regression gate tests
     ├── test_fetchers.py            # MockTransport HTTP reliability & error tests
     ├── test_job_engine.py          # Core engine, URL sanitizer & CRM unit tests
     ├── test_llm_and_tailor.py      # Structured LLM retry, redaction, citations & 1-page gate tests

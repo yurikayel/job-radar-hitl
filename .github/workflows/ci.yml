@@ -40,7 +40,9 @@ jobs:
         run: pytest -v
 
       - name: Run deterministic AI evaluation suite (with regression gates)
-        run: python evals/run_evals.py
+        run: |
+          python evals/run_evals.py --json-out "$RUNNER_TEMP/eval_report.json"
+          python evals/diff_evals.py --baseline examples/output/eval_report_baseline.json --current "$RUNNER_TEMP/eval_report.json"
 
       - name: Run offline retrieval ablation gate (BM25 vs Dense vs Hybrid RRF)
         run: python evals/ablate_retrieval.py --check

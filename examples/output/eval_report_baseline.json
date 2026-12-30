@@ -1,0 +1,38 @@
+{
+  "dataset_version": "2.2.0",
+  "dataset_sha256": "a3d90a114b027013da0af6ba59a3366a876d7a67e2618579dddccd9dbe373a13",
+  "passed": true,
+  "fact_audit": {
+    "total": 110,
+    "tp": 83,
+    "fp": 0,
+    "tn": 27,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "fpr": 0.0,
+    "critical_escapes": [],
+    "false_positives": []
+  },
+  "geo": {
+    "accuracy": 1.0,
+    "passed": 10,
+    "total": 10
+  },
+  "overlap": {
+    "accuracy": 1.0,
+    "passed": 4,
+    "total": 4
+  },
+  "retrieval": {
+    "recall_at_3": 1.0,
+    "hits": 9,
+    "total": 9
+  },
+  "contract_modality": {
+    "accuracy": 1.0,
+    "passed": 8,
+    "total": 8
+  }
+}
