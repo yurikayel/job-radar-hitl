@@ -1,4 +1,4 @@
-"""Isolated mutation testing gate for grounding, retrieval, filter, LLM, doctor, tailor, and CLI modules."""
+"""Isolated mutation testing gate for grounding, retrieval, filter, LLM, doctor, tailor, CLI, eval diff, and telemetry modules."""
 
 from __future__ import annotations
 
@@ -347,6 +347,46 @@ MUTANTS: tuple[Mutant, ...] = (
         rel_path="evals/diff_evals.py",
         pytest_target="tests/test_eval_diff.py::test_missing_keys_and_invalid_types_fail_closed",
     ),
+    Mutant(
+        "telemetry_disable_required_stages",
+        "        if stage not in seen_names:",
+        "        if False:",
+        critical=True,
+        rel_path="src/job_radar/telemetry.py",
+        pytest_target="tests/test_telemetry.py::test_validate_spans_missing_stage_fail_closed_and_empty",
+    ),
+    Mutant(
+        "telemetry_disable_duration_validation",
+        "    if not math.isfinite(value) or value < 0.0:",
+        "    if False:",
+        critical=True,
+        rel_path="src/job_radar/telemetry.py",
+        pytest_target="tests/test_telemetry.py::test_validate_spans_rejects_invalid_duration_and_status",
+    ),
+    Mutant(
+        "telemetry_disable_leakage_guard",
+        "    issues.extend(_validate_span_leakage(span, label))",
+        "    pass",
+        critical=True,
+        rel_path="src/job_radar/telemetry.py",
+        pytest_target="tests/test_telemetry.py::test_validate_spans_rejects_secret_and_local_path_leakage",
+    ),
+    Mutant(
+        "telemetry_disable_status_rejection",
+        '    if span["status"] not in VALID_SPAN_STATUSES:',
+        "    if False:",
+        critical=True,
+        rel_path="src/job_radar/telemetry.py",
+        pytest_target="tests/test_telemetry.py::test_validate_spans_rejects_invalid_duration_and_status",
+    ),
+    Mutant(
+        "telemetry_disable_invalid_jsonl_error",
+        '            raise ValueError(f"Invalid JSONL trace line {lineno} in {target.name}: {exc.msg}") from None',
+        "            continue",
+        critical=True,
+        rel_path="src/job_radar/telemetry.py",
+        pytest_target="tests/test_telemetry.py::test_load_spans_jsonl_invalid_lines_and_cli_trace_check",
+    ),
 )
 
 
@@ -420,7 +460,7 @@ def _format_summary(results: list[tuple[Mutant, bool, int]]) -> tuple[str, bool]
 def main() -> int:
     """Verify baseline passes in temp copy, run all isolated mutants, enforce score >= 90%."""
     parser = argparse.ArgumentParser(
-        description="Run isolated mutation testing across grounding, retrieval, filters, llm, doctor, tailor, and CLI"
+        description="Run isolated mutation testing across grounding, retrieval, filters, llm, doctor, tailor, CLI, eval diff, and telemetry"
     )
     parser.add_argument("--markdown-out", default=None, help="Optional path to write markdown summary")
     args = parser.parse_args()
