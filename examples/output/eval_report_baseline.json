@@ -1,6 +1,6 @@
 {
-  "dataset_version": "2.2.0",
-  "dataset_sha256": "a3d90a114b027013da0af6ba59a3366a876d7a67e2618579dddccd9dbe373a13",
+  "dataset_version": "2.3.0",
+  "dataset_sha256": "8c7dd11c47bd02a4b3936c61683e39015feed035ef0156dd4dbe872aa4ee47b6",
   "passed": true,
   "fact_audit": {
     "total": 110,
@@ -27,8 +27,8 @@
   },
   "retrieval": {
     "recall_at_3": 1.0,
-    "hits": 9,
-    "total": 9
+    "hits": 18,
+    "total": 18
   },
   "contract_modality": {
     "accuracy": 1.0,

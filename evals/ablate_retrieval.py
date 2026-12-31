@@ -172,6 +172,8 @@ def _format_report(
     n_all = int(unfiltered["overall"]["hybrid"]["count"])
     n_en = int(unfiltered["en_en"]["hybrid"]["count"])
     n_pt = int(unfiltered["pt_en"]["hybrid"]["count"])
+    u_hyb, u_den = unfiltered["overall"]["hybrid"], unfiltered["overall"]["dense"]
+    f_hyb = filtered["overall"]["hybrid"]
     lines = [
         "# Retrieval Ablation Matrix (Offline Deterministic)",
         "",
@@ -190,12 +192,17 @@ def _format_report(
         ),
         "## Key Takeaways",
         "",
-        "- **Why unfiltered evaluation matters:** On the 6-chunk `experience_bullet` scope used in `run_evals.py`, "
-        "all three modes tie at `1.0000` across Recall@1/3, MRR, and NDCG@3 because each bullet has distinct keywords.",
-        "- **Where Hybrid RRF wins over Dense-only:** On the unfiltered 14-chunk corpus (including competing `skill_group` "
-        "and `project` chunks), PT→EN query `concorrencia Jetpack Compose checkout StateFlow` ranks `skill:android_core` "
-        "above the target bullet under TF-IDF cosine (`#2`), while BM25 ranks the target bullet `#1` — RRF fusion breaks "
-        "the tie in favor of the target (`MRR 0.9444` vs `0.8889`, `NDCG@3 0.9590` vs `0.9180`).",
+        f"- **Production filtered scope (`{bullet_chunks}` `experience_bullet` chunks):** All three modes tie at "
+        f"`Recall@1 {f_hyb['recall_at_1']:.4f}`, `Recall@3 {f_hyb['recall_at_3']:.4f}`, `MRR {f_hyb['mrr']:.4f}`, "
+        f"`NDCG@3 {f_hyb['ndcg_at_3']:.4f}` — the harder PT→EN synonym queries (`telas de pagamento e extrato fluxo "
+        "unidirecional` and `testes de interface automatizados em times remotos multiplataforma`) land at `#2` "
+        "because terms such as `extrato`, `unidirecional`, `remotos`, and `multiplataforma` are outside "
+        "`CROSS_LINGUAL_SYNONYMS`.",
+        f"- **Where Hybrid RRF wins over Dense-only:** On the unfiltered {total_chunks}-chunk corpus (including "
+        "competing `skill_group` and `project` chunks), PT→EN query `concorrencia Jetpack Compose checkout StateFlow` "
+        "ranks `skill:android_core` above the target bullet under TF-IDF cosine (`#2`), while BM25 ranks the target "
+        f"bullet `#1` — RRF fusion breaks the tie in favor of the target (`MRR {u_hyb['mrr']:.4f}` vs "
+        f"`{u_den['mrr']:.4f}`, `NDCG@3 {u_hyb['ndcg_at_3']:.4f}` vs `{u_den['ndcg_at_3']:.4f}`).",
         "- **Why `kind_filter='experience_bullet'` is enforced in tailoring:** Unfiltered EN→EN query "
         "`Android Keystore certificate pinning R8 ProGuard security` ranks `skill:security` `#1` across all modes, "
         "pushing `exp:cobalt_payments:cobalt_security` to `#2` — confirming why resume bullet retrieval filters by chunk kind.",

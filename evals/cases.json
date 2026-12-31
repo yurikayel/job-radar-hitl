@@ -1,5 +1,5 @@
 {
-  "dataset_version": "2.2.0",
+  "dataset_version": "2.3.0",
   "fact_audit_cases": [
     {"id": "pos_verified_10m", "category": "verified_positive", "critical": false, "should_flag": false, "text": "Shipped modular Kotlin SDKs with 10M+ downloads."},
     {"id": "pos_verified_500k", "category": "verified_positive", "critical": false, "should_flag": false, "text": "Built offline-first mobile wallets with 500K+ downloads."},
@@ -139,7 +139,16 @@
     {"query": "pagamentos SDK modular Kotlin CI", "expected_source_id": "exp:acme_fintech:acme_sdk_mod"},
     {"query": "seguranca pagamentos Android Keystore", "expected_source_id": "exp:cobalt_payments:cobalt_security"},
     {"query": "concorrencia Jetpack Compose checkout StateFlow", "expected_source_id": "exp:acme_fintech:acme_compose_state"},
-    {"query": "banco de dados SQLite sincronizacao REST checkout", "expected_source_id": "exp:cobalt_payments:cobalt_testing"}
+    {"query": "banco de dados SQLite sincronizacao REST checkout", "expected_source_id": "exp:cobalt_payments:cobalt_testing"},
+    {"query": "unidirectional state ledger UI reactive streams unit tests", "expected_source_id": "exp:acme_fintech:acme_compose_state"},
+    {"query": "card-present POS REST sync local cache", "expected_source_id": "exp:cobalt_payments:cobalt_testing"},
+    {"query": "modular library stable API contracts consumer payments", "expected_source_id": "exp:acme_fintech:acme_sdk_mod"},
+    {"query": "cross-platform remote squads automated UI verification", "expected_source_id": "exp:northstar_mobile:northstar_multiplatform"},
+    {"query": "retail digital wallet disconnected local storage fallback", "expected_source_id": "exp:northstar_mobile:northstar_wallet"},
+    {"query": "telas de pagamento e extrato fluxo unidirecional", "expected_source_id": "exp:acme_fintech:acme_compose_state"},
+    {"query": "blindagem de seguranca em pagamentos com tokenizacao e ofuscacao", "expected_source_id": "exp:cobalt_payments:cobalt_security"},
+    {"query": "persistencia local offline em carteira para varejo", "expected_source_id": "exp:northstar_mobile:northstar_wallet"},
+    {"query": "testes de interface automatizados em times remotos multiplataforma", "expected_source_id": "exp:northstar_mobile:northstar_multiplatform"}
   ],
   "contract_cases": [
     {"title": "Engenheiro Android Senior", "location": "Sao Paulo, BR", "description": "Contratacao CLT ou PJ, modelo 100% remoto.", "expected_contracts": ["CLT", "PJ"], "expected_modes": ["REMOTE"], "expected_overlaps": []},

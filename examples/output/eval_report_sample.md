@@ -1,7 +1,7 @@
 # Deterministic Evaluation Report
 
-- **Dataset Version:** `2.2.0`
-- **Dataset SHA-256:** `a3d90a114b027013da0af6ba59a3366a876d7a67e2618579dddccd9dbe373a13`
+- **Dataset Version:** `2.3.0`
+- **Dataset SHA-256:** `8c7dd11c47bd02a4b3936c61683e39015feed035ef0156dd4dbe872aa4ee47b6`
 
 | Metric | Result | Target | Status |
 | :--- | :--- | :--- | :--- |
@@ -13,5 +13,5 @@
 | Critical Adversarial Escapes | 0 | 0 | PASS |
 | Geo/US-Only Accuracy | 100.0% (10/10) | 100.0% | PASS |
 | Overlap Window (40-59%) | 100.0% (4/4) | 100.0% | PASS |
-| Hybrid Retrieval Recall@3 | 100.0% (9/9) | 100.0% | PASS |
+| Hybrid Retrieval Recall@3 | 100.0% (18/18) | 100.0% | PASS |
 | Contract/Modality Accuracy | 100.0% (8/8) | 100.0% | PASS |

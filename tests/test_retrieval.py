@@ -143,7 +143,7 @@ def test_cli_eval_subcommand_writes_versioned_json(tmp_path: Path) -> None:
     assert rc == 0
     payload = json.loads(json_out.read_text(encoding="utf-8"))
     assert payload["passed"] is True
-    assert payload["dataset_version"] == "2.2.0"
+    assert payload["dataset_version"] == "2.3.0"
     assert len(payload["dataset_sha256"]) == 64
     assert payload["fact_audit"]["total"] >= 104
     assert payload["contract_modality"]["accuracy"] == 1.0
