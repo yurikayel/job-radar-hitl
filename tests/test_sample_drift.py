@@ -83,3 +83,53 @@ def test_eval_report_baseline_matches_current_output() -> None:
         "examples/output/eval_report_baseline.json drifted; regenerate with: "
         "python evals/run_evals.py --json-out examples/output/eval_report_baseline.json"
     )
+
+
+def test_eval_report_sample_matches_current_output() -> None:
+    """Committed eval_report_sample.md must match live run_evals() Markdown bytes (LF-normalized)."""
+    if str(EVALS_DIR) not in sys.path:
+        sys.path.insert(0, str(EVALS_DIR))
+    from job_radar.tailor import load_profile
+    from job_radar.telemetry import Tracer
+    from run_evals import (
+        CASES_PATH,
+        EXAMPLE_PROFILE_PATH,
+        _format_report,
+        _load_cases,
+        _run_traced_suite,
+    )
+
+    data, dataset_version, dataset_sha256 = _load_cases(CASES_PATH)
+    profile = load_profile(EXAMPLE_PROFILE_PATH)
+    fact, metrics = _run_traced_suite(data, profile, Tracer())
+    expected, passed = _format_report(
+        fact,
+        metrics["geo"],
+        metrics["overlap"],
+        metrics["retrieval"],
+        metrics["contract"],
+        dataset_version,
+        dataset_sha256,
+    )
+    assert passed is True
+    committed = (SAMPLES_DIR / "eval_report_sample.md").read_text(encoding="utf-8")
+    assert _norm_lf(committed) == _norm_lf(expected), (
+        "examples/output/eval_report_sample.md drifted; regenerate with: "
+        "python evals/run_evals.py --markdown-out examples/output/eval_report_sample.md"
+    )
+
+
+def test_eval_dashboard_sample_matches_current_output() -> None:
+    """Committed eval_dashboard_sample.html must match live render_dashboard_html() bytes (LF-normalized)."""
+    if str(EVALS_DIR) not in sys.path:
+        sys.path.insert(0, str(EVALS_DIR))
+    from render_report_html import collect_dashboard_summary, render_dashboard_html
+
+    summary = collect_dashboard_summary()
+    assert summary["passed"] is True
+    expected = render_dashboard_html(summary)
+    committed = (SAMPLES_DIR / "eval_dashboard_sample.html").read_text(encoding="utf-8")
+    assert _norm_lf(committed) == _norm_lf(expected), (
+        "examples/output/eval_dashboard_sample.html drifted; regenerate with: "
+        "python evals/render_report_html.py --out examples/output/eval_dashboard_sample.html"
+    )
