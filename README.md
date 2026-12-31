@@ -95,7 +95,7 @@ job-radar track 1 --stage APPLIED --channel ATS_DIRECT
 
 ## Quality Gates & Evals
 
-Run linting, formatting, strict typing, unit/integration/security/CLI/AST tests (**93 tests**), the 110-case versioned eval suite + baseline regression diff gate, the offline retrieval ablation gate, the 23-case indirect prompt-injection red-team gate, the offline HTML dashboard, the deterministic offline benchmark gate, and the **50-mutant** isolated mutation gate:
+Run linting, formatting, strict typing, unit/integration/security/CLI/AST tests (**109 tests**), the 110-case versioned eval suite + baseline regression diff gate, the offline retrieval ablation gate, the 23-case indirect prompt-injection red-team gate, the offline HTML dashboard, the deterministic offline benchmark gate, and the **50-mutant** isolated mutation gate:
 
 ```bash
 ruff check .
@@ -123,6 +123,7 @@ python evals/mutate_grounding.py
 | `tests/test_fetchers.py` | `httpx.MockTransport` (200, 429, 500, timeout, bad JSON, unsupported ATS, error/log secret redaction) | 100% pass |
 | `tests/test_retrieval.py` | Hybrid RAG, PT↔EN retrieval, API embedding key checks, scope-inflation, PT-BR spelled numbers, role/years drift, `job-radar eval` JSON/trace, offline HTML dashboard | 100% pass |
 | `tests/test_llm_and_tailor.py` | Structured LLM retry/fallback/validation, `source_id` citations, cross-company audit, grounding hard-block before PDF, `pages == 1`, `redact_secrets()`, API error secret redaction | 100% pass |
+| `tests/test_llm_providers_mock.py` | Pure `httpx.MockTransport` injection contracts for `OpenAICompatibleLLMProvider` & `GeminiLLMProvider` (valid JSON, retry feedback & exhaustion, HTTP 429/500 secret redaction, fail-closed `source_id` allow-list & `metrics_todo:*`, missing API key) | 100% pass |
 | `tests/test_retrieval_ablation.py` | Offline retrieval ablation metric math (Recall@1/3, MRR, NDCG@3), real `mode` switching, EN→EN/PT→EN split, determinism, `--check` floor & regression gates | 100% pass |
 | `tests/test_red_team_injection.py` | Offline indirect prompt-injection red-team suite (all 4 attack classes, `--check` failure on escape), env-var secret redaction, zero-width/fullwidth/homoglyph/bidi grounding & HTML-title regressions, disguised `metrics_todo` & duplicate/nested JSON key rejections, `source_id` allow-list enforcement in `llm.py` and `tailor.py` | 100% pass |
 | `tests/test_eval_diff.py` | Deterministic `diff_evals.py` regression gate tests (zero-regression pass, F1/FPR/Recall@3/category drops, critical-escape fail, missing-key/invalid-type fail-closed, deterministic JSON/Markdown with zero absolute paths, CLI smoke) | 100% pass |
@@ -215,6 +216,7 @@ job-radar-hitl/
     ├── test_fetchers.py            # MockTransport HTTP reliability & error tests
     ├── test_job_engine.py          # Core engine, URL sanitizer & CRM unit tests
     ├── test_llm_and_tailor.py      # Structured LLM retry, redaction, citations & 1-page gate tests
+    ├── test_llm_providers_mock.py  # Injected MockTransport contracts for OpenAI & Gemini adapters
     ├── test_pii_guard.py           # One-way SHA-256 PII & path scanner
     ├── test_red_team_injection.py  # Offline prompt-injection red-team & regression tests
     ├── test_retrieval.py           # Hybrid RAG, PT↔EN, scope, PT-BR, drift & eval dashboard tests
