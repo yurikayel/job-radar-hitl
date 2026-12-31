@@ -23,7 +23,7 @@ This repository is engineered to be **100% deterministic, testable, and runnable
 
 ## Architecture
 
-See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full end-to-end architecture, module contract table, offline vs. API adapter matrix, and future publication checklist.
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full end-to-end architecture, module contract table, offline vs. API adapter matrix, and future publication checklist. For operational CI-gate triage (eval regressions, red-team escapes, mutation survivors, and telemetry span/leakage failures), see [`docs/EVAL_ONCALL_RUNBOOK.md`](docs/EVAL_ONCALL_RUNBOOK.md).
 
 ```mermaid
 flowchart LR
@@ -95,7 +95,7 @@ job-radar track 1 --stage APPLIED --channel ATS_DIRECT
 
 ## Quality Gates & Evals
 
-Run linting, formatting, strict typing, unit/integration/security/CLI/AST tests (**91 tests**), the 110-case versioned eval suite + baseline regression diff gate, the offline retrieval ablation gate, the 23-case indirect prompt-injection red-team gate, the offline HTML dashboard, the deterministic offline benchmark gate, and the **50-mutant** isolated mutation gate:
+Run linting, formatting, strict typing, unit/integration/security/CLI/AST tests (**93 tests**), the 110-case versioned eval suite + baseline regression diff gate, the offline retrieval ablation gate, the 23-case indirect prompt-injection red-team gate, the offline HTML dashboard, the deterministic offline benchmark gate, and the **50-mutant** isolated mutation gate:
 
 ```bash
 ruff check .
@@ -126,7 +126,7 @@ python evals/mutate_grounding.py
 | `tests/test_retrieval_ablation.py` | Offline retrieval ablation metric math (Recall@1/3, MRR, NDCG@3), real `mode` switching, EN→EN/PT→EN split, determinism, `--check` floor & regression gates | 100% pass |
 | `tests/test_red_team_injection.py` | Offline indirect prompt-injection red-team suite (all 4 attack classes, `--check` failure on escape), env-var secret redaction, zero-width/fullwidth/homoglyph/bidi grounding & HTML-title regressions, disguised `metrics_todo` & duplicate/nested JSON key rejections, `source_id` allow-list enforcement in `llm.py` and `tailor.py` | 100% pass |
 | `tests/test_eval_diff.py` | Deterministic `diff_evals.py` regression gate tests (zero-regression pass, F1/FPR/Recall@3/category drops, critical-escape fail, missing-key/invalid-type fail-closed, deterministic JSON/Markdown with zero absolute paths, CLI smoke) | 100% pass |
-| `tests/test_sample_drift.py` | Deterministic byte-for-byte (LF/CRLF-normalized) sample-drift guard for committed `examples/output/ablation_sample.md`, `examples/output/red_team_sample.md`, and `examples/output/eval_report_baseline.json` | 100% pass |
+| `tests/test_sample_drift.py` | Deterministic byte-for-byte (LF/CRLF-normalized) sample-drift guard for committed `examples/output/ablation_sample.md`, `examples/output/red_team_sample.md`, `examples/output/eval_report_baseline.json`, `examples/output/eval_report_sample.md`, and `examples/output/eval_dashboard_sample.html` | 100% pass |
 | `tests/test_telemetry.py` | JSON spans (list/callback/JSONL), error/skipped status, p50/p95, cost estimator, schema/stage/duration/leak validation, invalid JSONL fail-closed & `cmd_trace --check` | 100% pass |
 | `tests/test_pii_guard.py` | All repo text files (one-way SHA-256 digests, emails, tax ID, local paths) | 0 violations |
 | `tests/test_ast_quality.py` | `src/job_radar/*.py` AST metrics | <=30 LLOC/func, <=5 params, <=4 nesting, <=350 LLOC/mod |
@@ -168,6 +168,7 @@ job-radar-hitl/
 ├── SECURITY.md                     # Threat model, controls, private-repo notice & disclosure process
 ├── docs/
 │   ├── ARCHITECTURE.md             # End-to-end Mermaid architecture, offline vs API matrix & checklist
+│   ├── EVAL_ONCALL_RUNBOOK.md      # Operational triage runbook for implemented eval, red-team, mutation & trace gates
 │   └── PUBLIC_RELEASE_CHECKLIST.md # History-purge & verification checklist prior to any visibility flip
 ├── evals/
 │   ├── ablate_retrieval.py         # Offline BM25 vs Dense vs Hybrid RRF ablation gate
