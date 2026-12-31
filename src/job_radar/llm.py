@@ -192,11 +192,13 @@ class OpenAICompatibleLLMProvider(LLMProvider):
         model: str = "gpt-4o-mini",
         base_url: str = "https://api.openai.com/v1",
         timeout: float = 20.0,
+        transport: httpx.BaseTransport | None = None,
     ) -> None:
         self.api_key = api_key if api_key is not None else os.environ.get("OPENAI_API_KEY", "")
         self.model_name = model
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
+        self._transport = transport
 
     def complete_raw(self, prompt: str, schema: dict[str, Any]) -> str:
         """Call /chat/completions expecting strict JSON output."""
@@ -213,7 +215,7 @@ class OpenAICompatibleLLMProvider(LLMProvider):
             "temperature": 0.0,
         }
         try:
-            with httpx.Client(timeout=self.timeout) as client:
+            with httpx.Client(timeout=self.timeout, transport=self._transport) as client:
                 resp = client.post(f"{self.base_url}/chat/completions", headers=headers, json=body)
                 resp.raise_for_status()
                 return str(resp.json()["choices"][0]["message"]["content"])
@@ -226,10 +228,17 @@ class GeminiLLMProvider(LLMProvider):
 
     provider_name = "gemini"
 
-    def __init__(self, api_key: str | None = None, model: str = "gemini-2.0-flash", timeout: float = 20.0) -> None:
+    def __init__(
+        self,
+        api_key: str | None = None,
+        model: str = "gemini-2.0-flash",
+        timeout: float = 20.0,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
         self.api_key = api_key if api_key is not None else os.environ.get("GEMINI_API_KEY", "")
         self.model_name = model
         self.timeout = timeout
+        self._transport = transport
 
     def complete_raw(self, prompt: str, schema: dict[str, Any]) -> str:
         """Call Gemini generateContent expecting JSON matching schema."""
@@ -241,7 +250,7 @@ class GeminiLLMProvider(LLMProvider):
             "generationConfig": {"responseMimeType": "application/json", "temperature": 0.0},
         }
         try:
-            with httpx.Client(timeout=self.timeout) as client:
+            with httpx.Client(timeout=self.timeout, transport=self._transport) as client:
                 resp = client.post(url, params={"key": self.api_key}, json=body)
                 resp.raise_for_status()
                 candidates = resp.json().get("candidates", [])
