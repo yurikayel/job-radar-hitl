@@ -44,6 +44,11 @@ jobs:
           python evals/run_evals.py --json-out "$RUNNER_TEMP/eval_report.json"
           python evals/diff_evals.py --baseline examples/output/eval_report_baseline.json --current "$RUNNER_TEMP/eval_report.json"
 
+      - name: Run offline trace-summary and span-completeness gate
+        run: |
+          job-radar eval --trace-out "$RUNNER_TEMP/eval_trace.jsonl"
+          job-radar trace "$RUNNER_TEMP/eval_trace.jsonl" --check --require-stages eval --json-out "$RUNNER_TEMP/eval_trace_summary.json"
+
       - name: Run offline retrieval ablation gate (BM25 vs Dense vs Hybrid RRF)
         run: python evals/ablate_retrieval.py --check
 
@@ -51,7 +56,9 @@ jobs:
         run: python evals/red_team_prompt_injection.py --check
 
       - name: Run deterministic pipeline benchmark gate (no wall-clock assertions)
-        run: python evals/benchmark.py --iterations 5 --check
+        run: |
+          python evals/benchmark.py --iterations 5 --check --traces-out "$RUNNER_TEMP/bench_trace.jsonl"
+          job-radar trace "$RUNNER_TEMP/bench_trace.jsonl" --check --require-stages pipeline --json-out "$RUNNER_TEMP/bench_trace_summary.json"
 
       - name: Run isolated mutation gate (threshold >= 90%, 0 critical survivors)
         run: python evals/mutate_grounding.py

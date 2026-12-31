@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import time
 import uuid
 from collections.abc import Callable, Iterator, Sequence
@@ -12,7 +13,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .llm import redact_secrets
+
 PIPELINE_STAGES = ("retrieve", "llm_select", "grounding_audit", "pdf_render")
+EVAL_STAGES = ("fact_audit", "geo_classification", "overlap_window", "hybrid_retrieval", "contract_detection")
+VALID_SPAN_STATUSES = frozenset({"ok", "error", "skipped"})
+_REQUIRED_SPAN_KEYS = ("trace_id", "span_id", "name", "duration_ms", "status", "attrs")
+_LOCAL_PATH_RE = re.compile(r"(?:(?<![A-Za-z0-9_])[A-Za-z]:\\|(?<![A-Za-z0-9_])[A-Za-z]:/|/home/|/Users/)")
 
 # Configurable reference pricing in USD per 1,000 tokens: (input_per_1k, output_per_1k).
 DEFAULT_PRICING_PER_1K: dict[str, tuple[float, float]] = {
@@ -182,15 +189,91 @@ def load_spans_jsonl(path: Path) -> list[dict[str, Any]]:
     """Load structured JSONL span records from disk."""
     target = Path(path)
     spans: list[dict[str, Any]] = []
-    for line in target.read_text(encoding="utf-8").splitlines():
+    for lineno, line in enumerate(target.read_text(encoding="utf-8").splitlines(), start=1):
         stripped = line.strip()
         if not stripped:
             continue
-        parsed = json.loads(stripped)
+        try:
+            parsed = json.loads(stripped)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Invalid JSONL trace line {lineno} in {target.name}: {exc.msg}") from None
         if not isinstance(parsed, dict):
-            raise ValueError(f"Each JSONL trace line must be an object: {target}")
+            raise ValueError(f"Each JSONL trace line must be an object (line {lineno}): {target.name}")
         spans.append(parsed)
     return spans
+
+
+def _validate_duration_ms(value: Any, label: str) -> list[str]:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return [f"{label}: duration_ms must be a finite non-negative number"]
+    if not math.isfinite(value) or value < 0.0:
+        return [f"{label}: duration_ms must be finite and >= 0 (got {value!r})"]
+    return []
+
+
+def _validate_span_leakage(span: dict[str, Any], label: str) -> list[str]:
+    try:
+        serialized = json.dumps(span, ensure_ascii=False, sort_keys=True)
+    except (TypeError, ValueError):
+        return [f"{label}: span is not JSON-serializable"]
+    issues: list[str] = []
+    if _LOCAL_PATH_RE.search(serialized):
+        issues.append(f"{label}: potential local filesystem path leaked in span")
+    if redact_secrets(serialized) != serialized:
+        issues.append(f"{label}: potential secret leaked in span")
+    return issues
+
+
+def validate_span_record(span: dict[str, Any], index: int = 0) -> list[str]:
+    """Validate schema, finite non-negative duration, status, and redaction hygiene of one span."""
+    name = span.get("name")
+    label = f"span[{index}:{name}]" if isinstance(name, str) and name else f"span[{index}]"
+    missing = [key for key in _REQUIRED_SPAN_KEYS if key not in span]
+    if missing:
+        return [f"{label}: missing required keys {missing}"]
+    issues: list[str] = []
+    for field_name in ("trace_id", "span_id", "name"):
+        if not isinstance(span[field_name], str) or not span[field_name].strip():
+            issues.append(f"{label}: '{field_name}' must be a non-empty string")
+    if not isinstance(span["attrs"], dict):
+        issues.append(f"{label}: 'attrs' must be a JSON object")
+    if span["status"] not in VALID_SPAN_STATUSES:
+        issues.append(f"{label}: invalid status '{span['status']}'")
+    issues.extend(_validate_duration_ms(span["duration_ms"], label))
+    issues.extend(_validate_span_leakage(span, label))
+    return issues
+
+
+def validate_spans(
+    spans: Sequence[dict[str, Any]],
+    required_stages: Sequence[str] | None = None,
+) -> list[str]:
+    """Validate a list of trace spans for schema hygiene, zero leaks, and stage completeness."""
+    if not spans:
+        return ["trace contains zero spans"]
+    violations: list[str] = []
+    seen_names: set[str] = set()
+    for idx, span in enumerate(spans):
+        violations.extend(validate_span_record(span, index=idx))
+        if isinstance(span.get("name"), str):
+            seen_names.add(span["name"])
+    for stage in required_stages or ():
+        if stage not in seen_names:
+            violations.append(f"missing required stage '{stage}'")
+    return list(dict.fromkeys(violations))
+
+
+def resolve_required_stages(spec: str | None) -> tuple[str, ...] | None:
+    """Resolve a CLI stage-set specifier ('eval', 'pipeline', or comma-separated names)."""
+    if not spec:
+        return None
+    key = spec.strip().lower()
+    if key == "eval":
+        return EVAL_STAGES
+    if key == "pipeline":
+        return PIPELINE_STAGES
+    names = tuple(part.strip() for part in spec.split(",") if part.strip())
+    return names or None
 
 
 def summarize_spans(spans: Sequence[dict[str, Any]]) -> dict[str, Any]:

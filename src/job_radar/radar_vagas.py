@@ -36,7 +36,7 @@ from .filters import evaluate_job, make_dedup_hash, sanitize_http_url
 from .llm import redact_secrets
 from .outreach import generate_outreach_pack
 from .tailor import resolve_profile_path, tailor_for_job_traced
-from .telemetry import load_spans_jsonl, summarize_spans
+from .telemetry import load_spans_jsonl, resolve_required_stages, summarize_spans, validate_spans
 
 PKG_DIR = Path(__file__).resolve().parent
 logger = logging.getLogger(__name__)
@@ -393,9 +393,23 @@ def cmd_eval(
     return subprocess.run(cmd, cwd=str(REPO_ROOT), check=False).returncode
 
 
-def cmd_trace(trace_file: str, json_out: str | None = None) -> int:
-    """Summarize structured JSONL trace spans and emit JSON latency/status stats."""
-    spans = load_spans_jsonl(Path(trace_file))
+def cmd_trace(
+    trace_file: str,
+    json_out: str | None = None,
+    check: bool = False,
+    require_stages: str | None = None,
+) -> int:
+    """Summarize structured JSONL trace spans and optionally enforce schema/stage gates."""
+    try:
+        spans = load_spans_jsonl(Path(trace_file))
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    if check:
+        violations = validate_spans(spans, required_stages=resolve_required_stages(require_stages))
+        if violations:
+            print("\n".join(f"FAIL: {item}" for item in violations), file=sys.stderr)
+            return 1
     summary = summarize_spans(spans)
     rendered = json.dumps(summary, indent=2, ensure_ascii=False)
     print(rendered)
@@ -469,6 +483,12 @@ def _build_parser() -> argparse.ArgumentParser:
     trace_p = sub.add_parser("trace", help="Summarize structured JSONL trace spans")
     trace_p.add_argument("trace_file", help="Path to JSONL trace file")
     trace_p.add_argument("--json-out", default=None, help="Optional path to write JSON summary")
+    trace_p.add_argument(
+        "--check", action="store_true", help="Fail non-zero on invalid schema, leaks, or missing stages"
+    )
+    trace_p.add_argument(
+        "--require-stages", default=None, help="Required stage set: eval, pipeline, or comma-separated names"
+    )
     doc_p = sub.add_parser("doctor", help="Run read-only health checks for config, DB, and env")
     doc_p.add_argument("--profile", default=None, help="Path to user profile YAML")
     doc_p.add_argument("--seed", default=None, help="Path to company seed YAML")
@@ -494,7 +514,9 @@ def main() -> None:
     elif args.command == "eval":
         raise SystemExit(cmd_eval(args.markdown_out, args.json_out, args.cases, args.trace_out))
     elif args.command == "trace":
-        raise SystemExit(cmd_trace(args.trace_file, args.json_out))
+        raise SystemExit(
+            cmd_trace(args.trace_file, args.json_out, check=args.check, require_stages=args.require_stages)
+        )
     elif args.command == "doctor":
         profile = Path(args.profile) if args.profile else None
         seed = Path(args.seed) if args.seed else None
