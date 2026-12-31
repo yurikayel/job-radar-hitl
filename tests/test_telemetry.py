@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 
 from job_radar.telemetry import (
+    EVAL_STAGES,
     PIPELINE_STAGES,
     Span,
     Tracer,
@@ -16,8 +17,10 @@ from job_radar.telemetry import (
     estimate_tokens,
     load_spans_jsonl,
     percentile,
+    resolve_required_stages,
     summarize_latencies,
     summarize_spans,
+    validate_spans,
     write_spans_jsonl,
 )
 
@@ -116,3 +119,78 @@ def test_cli_trace_summarizes_jsonl_file(tmp_path: Path) -> None:
     payload = json.loads(summary_path.read_text(encoding="utf-8"))
     assert payload["total_spans"] == 1
     assert payload["stages"]["fact_audit"]["latency"]["max_ms"] == 12.5
+
+
+def test_validate_spans_missing_stage_fail_closed_and_empty() -> None:
+    """validate_spans fails closed on empty traces and any missing required stage."""
+    assert validate_spans([]) == ["trace contains zero spans"]
+    partial = [Span("t-1", f"s-{i}", name, 1.0, "ok").to_dict() for i, name in enumerate(PIPELINE_STAGES[:-1])]
+    violations = validate_spans(partial, required_stages=PIPELINE_STAGES)
+    assert violations == ["missing required stage 'pdf_render'"]
+
+    complete = [*partial, Span("t-1", "s-9", "pdf_render", 0.0, "skipped").to_dict()]
+    assert validate_spans(complete, required_stages=PIPELINE_STAGES) == []
+    assert resolve_required_stages("eval") == EVAL_STAGES
+    assert resolve_required_stages("pipeline") == PIPELINE_STAGES
+    assert resolve_required_stages("a, b") == ("a", "b")
+    assert resolve_required_stages(None) is None
+
+
+@pytest.mark.parametrize("bad_duration", [-0.1, float("nan"), float("inf"), float("-inf"), True, "1.0"])
+def test_validate_spans_rejects_invalid_duration_and_status(bad_duration: Any) -> None:
+    """validate_spans rejects negative, NaN, infinite, boolean, and non-numeric durations and bad statuses."""
+    span = {
+        "trace_id": "t-1",
+        "span_id": "s-1",
+        "name": "retrieve",
+        "duration_ms": bad_duration,
+        "status": "bogus",
+        "attrs": {},
+    }
+    violations = validate_spans([span])
+    assert any("duration_ms" in item for item in violations)
+    assert any("invalid status 'bogus'" in item for item in violations)
+
+
+def test_validate_spans_rejects_secret_and_local_path_leakage() -> None:
+    """validate_spans blocks secrets and local Windows/POSIX paths without flagging https URLs."""
+    clean = Span("t-1", "s-1", "retrieve", 1.2, "ok", {"ref": "https://example.com/ok"}).to_dict()
+    assert validate_spans([clean]) == []
+
+    secret_span = Span("t-1", "s-2", "llm_select", 1.0, "ok", {"err": "api_key=sk-demo-secret"}).to_dict()
+    assert any("secret" in item for item in validate_spans([secret_span]))
+
+    win_span = Span("t-1", "s-3", "retrieve", 1.0, "ok", {"path": r"C:\Users\alice\data.yaml"}).to_dict()
+    posix_span = Span("t-1", "s-4", "retrieve", 1.0, "ok", {"path": "/home/alice/data.yaml"}).to_dict()
+    assert any("path" in item for item in validate_spans([win_span]))
+    assert any("path" in item for item in validate_spans([posix_span]))
+
+
+def test_load_spans_jsonl_invalid_lines_and_cli_trace_check(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Invalid JSONL lines, NaN durations, and missing stages fail closed via load_spans_jsonl and cmd_trace --check."""
+    from job_radar.radar_vagas import cmd_trace
+
+    bad_json = tmp_path / "bad.jsonl"
+    bad_json.write_text('{"name":"ok"}\n{not-json\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="Invalid JSONL trace line 2"):
+        load_spans_jsonl(bad_json)
+    assert cmd_trace(str(bad_json), check=True) == 1
+    assert "Invalid JSONL trace line 2" in capsys.readouterr().err
+
+    non_obj = tmp_path / "array.jsonl"
+    non_obj.write_text("[1, 2, 3]\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="must be an object"):
+        load_spans_jsonl(non_obj)
+
+    nan_trace = tmp_path / "nan.jsonl"
+    nan_trace.write_text(
+        '{"trace_id":"t","span_id":"s","name":"fact_audit","duration_ms":NaN,"status":"ok","attrs":{}}\n',
+        encoding="utf-8",
+    )
+    assert cmd_trace(str(nan_trace), check=True, require_stages="eval") == 1
+    err = capsys.readouterr().err
+    assert "duration_ms" in err and "missing required stage 'geo_classification'" in err
+
+    valid_eval = tmp_path / "valid_eval.jsonl"
+    write_spans_jsonl([Span("t", f"s-{i}", st, 1.5, "ok") for i, st in enumerate(EVAL_STAGES)], valid_eval)
+    assert cmd_trace(str(valid_eval), check=True, require_stages="eval") == 0

@@ -21,14 +21,16 @@ from job_radar.retrieval import HybridRetriever, chunk_profile
 from job_radar.tailor import build_tailored_html_with_citations, load_profile
 from job_radar.telemetry import (
     DEFAULT_PRICING_PER_1K,
+    PIPELINE_STAGES,
     Tracer,
     estimate_cost_usd,
     estimate_tokens,
     summarize_latencies,
+    validate_spans,
 )
 
 EXAMPLE_PROFILE_PATH = REPO_ROOT / "examples" / "profile.example.yaml"
-EXPECTED_STAGES = ("retrieve", "llm_select", "grounding_audit", "pdf_render")
+EXPECTED_STAGES = PIPELINE_STAGES
 EXPECTED_MIN_CHUNKS = 6
 EXPECTED_TOP_SOURCE_ID = "exp:acme_fintech:acme_compose_state"
 SAMPLE_JOB: dict[str, Any] = {
@@ -163,7 +165,7 @@ def check_benchmark_gates(
     out_tokens: int,
 ) -> list[str]:
     """Validate deterministic retrieval, grounding, cost, and span-completeness invariants."""
-    violations: list[str] = []
+    violations = validate_spans(all_spans, required_stages=EXPECTED_STAGES)
     if len(all_spans) != iterations * len(EXPECTED_STAGES):
         violations.append(f"expected {iterations * len(EXPECTED_STAGES)} spans, got {len(all_spans)}")
     counts = {stage: sum(1 for sp in all_spans if sp.get("name") == stage) for stage in EXPECTED_STAGES}
