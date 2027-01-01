@@ -3,12 +3,19 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EVALS_DIR = REPO_ROOT / "evals"
 SAMPLES_DIR = REPO_ROOT / "examples" / "output"
+MUTANT_DOC_PATHS = (
+    REPO_ROOT / "README.md",
+    REPO_ROOT / "docs" / "ARCHITECTURE.md",
+    REPO_ROOT / "docs" / "EVAL_ONCALL_RUNBOOK.md",
+)
+MUTANT_COUNT_RE = re.compile(r"(?<!\d)(\d+)(?:`?\s+(?:isolated\s+)?mutants\b(?!:)|-mutant\b|/(\d+)\s+killed\b)")
 
 
 def _norm_lf(text: str) -> str:
@@ -133,3 +140,24 @@ def test_eval_dashboard_sample_matches_current_output() -> None:
         "examples/output/eval_dashboard_sample.html drifted; regenerate with: "
         "python evals/render_report_html.py --out examples/output/eval_dashboard_sample.html"
     )
+
+
+def test_docs_match_live_mutant_count() -> None:
+    """README, ARCHITECTURE, and EVAL_ONCALL_RUNBOOK must match live len(MUTANTS)."""
+    if str(EVALS_DIR) not in sys.path:
+        sys.path.insert(0, str(EVALS_DIR))
+    from mutate_grounding import MUTANTS
+
+    expected = str(len(MUTANTS))
+    mismatches: list[str] = []
+    for doc_path in MUTANT_DOC_PATHS:
+        text = doc_path.read_text(encoding="utf-8")
+        rel = doc_path.relative_to(REPO_ROOT).as_posix()
+        matches = list(MUTANT_COUNT_RE.finditer(text))
+        if not matches:
+            mismatches.append(f"{rel}: no mutant count declaration found")
+        for match in matches:
+            counts = [g for g in match.groups() if g is not None]
+            if any(count != expected for count in counts):
+                mismatches.append(f"{rel}: '{match.group(0)}' != expected {expected}")
+    assert mismatches == [], "Mutant count doc drift detected:\n" + "\n".join(mismatches)
