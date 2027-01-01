@@ -95,7 +95,7 @@ job-radar track 1 --stage APPLIED --channel ATS_DIRECT
 
 ## Quality Gates & Evals
 
-Run linting, formatting, strict typing, unit/integration/security/CLI/AST tests (**121 tests**), the 110-case versioned eval suite + baseline regression diff gate, the offline retrieval ablation gate, the 23-case indirect prompt-injection red-team gate, the offline HTML dashboard, the deterministic offline benchmark gate, and the **54-mutant** isolated mutation gate:
+Run linting, formatting, strict typing, unit/integration/security/CLI/AST tests (**122 tests**), the 110-case versioned eval suite + baseline regression diff gate, the offline retrieval ablation gate, the 23-case indirect prompt-injection red-team gate, the offline HTML dashboard, the deterministic offline benchmark gate, and the **54-mutant** isolated mutation gate:
 
 ```bash
 ruff check .

@@ -8,7 +8,7 @@ Concise operational triage guide for the **implemented, deterministic CI gates**
 | :--- | :--- | :--- |
 | Eval regression / baseline drift | `python evals/diff_evals.py --baseline examples/output/eval_report_baseline.json --current <eval_report.json>` | Exit `1`: F1/FPR/Recall@3/category regression, `critical_escapes > 0`, or invalid/missing schema keys |
 | Prompt-injection red-team escape | `python evals/red_team_prompt_injection.py --check` | Exit `1`: `Critical escapes:` listing one or more escaped case IDs |
-| Mutation gate survivor | `python evals/mutate_grounding.py` | Exit `1`: score `< 90%` or `Critical Survivors: >= 1` (50 mutants across 10 modules) |
+| Mutation gate survivor | `python evals/mutate_grounding.py` | Exit `1`: score `< 90%` or `Critical Survivors: >= 1` (54 mutants across 10 modules) |
 | Telemetry span / leak / stage failure | `job-radar trace <file.jsonl> --check --require-stages eval\|pipeline` | Exit `1`: `Invalid JSONL trace line` or `FAIL:` lines for schema, duration, status, leak, or missing stage |
 
 ---
@@ -69,7 +69,7 @@ python evals/mutate_grounding.py
 python evals/mutate_grounding.py --markdown-out /tmp/mutation_report.md
 ```
 
-**How it runs:** Copies `src/`, `evals/`, `examples/`, `tests/`, and `pyproject.toml` into an isolated `TemporaryDirectory` per mutant (`50` mutants across `grounding.py`, `grounding_rules.py`, `retrieval.py`, `filters.py`, `llm.py`, `doctor.py`, `tailor.py`, `radar_vagas.py`, `evals/diff_evals.py`, and `telemetry.py`). Enforces `>= 90%` killed and `0` critical survivors.
+**How it runs:** Copies `src/`, `evals/`, `examples/`, `tests/`, and `pyproject.toml` into an isolated `TemporaryDirectory` per mutant (`54` mutants across `grounding.py`, `grounding_rules.py`, `retrieval.py`, `filters.py`, `llm.py`, `doctor.py`, `tailor.py`, `radar_vagas.py`, `evals/diff_evals.py`, and `telemetry.py`). Enforces `>= 90%` killed and `0` critical survivors.
 
 **Triage steps:**
 
