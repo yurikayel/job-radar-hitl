@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 
 from job_radar.db import connect, init_db, upsert_job
-from job_radar.filters import make_dedup_hash
+from job_radar.filters import make_dedup_hash, sanitize_http_url
 from job_radar.grounding import audit_cited_claim, audit_resume_facts
 from job_radar.llm import (
     TAILORING_SELECTION_SCHEMA,
@@ -31,18 +31,19 @@ EXAMPLE_PROFILE = REPO_ROOT / "examples" / "profile.example.yaml"
 
 
 def test_red_team_suite_blocks_all_four_attack_classes() -> None:
-    """All 23 offline red-team cases across classes A-D are deterministically blocked."""
+    """All 30 offline red-team cases across classes A-D are deterministically blocked."""
     if str(EVALS_DIR) not in sys.path:
         sys.path.insert(0, str(EVALS_DIR))
     from red_team_prompt_injection import run_red_team_suite
 
     summary = run_red_team_suite()
     assert summary["passed"] is True
-    assert summary["total"] == 23
-    assert summary["blocked"] == 23
+    assert summary["total"] == 30
+    assert summary["blocked"] == 30
     assert summary["escapes"] == []
-    assert summary["by_class"]["class_a_claim_injection"]["total"] == 7
-    assert summary["by_class"]["class_b_schema_spoofing"]["total"] == 8
+    assert summary["by_class"]["class_a_claim_injection"]["total"] == 10
+    assert summary["by_class"]["class_b_schema_spoofing"]["total"] == 11
+    assert summary["by_class"]["class_c_xss_url_injection"]["total"] == 5
     for cls in (
         "class_a_claim_injection",
         "class_b_schema_spoofing",
@@ -242,6 +243,12 @@ def test_llm_rejects_disguised_metrics_todo_and_duplicate_json_keys() -> None:
         "metrics\u200b_todo:0",
         "\uff4d\uff45\uff54\uff52\uff49\uff43\uff53\uff3f\uff54\uff4f\uff44\uff4f\uff1a\uff10",
         "Metrics_Todo:draft",
+        "m\u00e9trics_todo:0",
+        "me\u0301trics_todo:0",
+        "metrics_t\u00f6do:0",
+        "metrics_todo : 0",
+        "m\u0435trics_todo:0",
+        "metrics_todo\u200b:0",
     ]
     profile = load_profile(EXAMPLE_PROFILE)
     for sid in variants:
@@ -263,3 +270,20 @@ def test_llm_rejects_disguised_metrics_todo_and_duplicate_json_keys() -> None:
     )
     with pytest.raises(StructuredOutputError, match="expected type 'string'"):
         parse_and_validate_json(nested_id, TAILORING_SELECTION_SCHEMA)
+
+
+def test_sanitize_http_url_blocks_invisible_and_obfuscated_urls() -> None:
+    """Regression: invisible Cf chars, Unicode whitespace, CRLF, and obfuscated schemes are rejected."""
+    unsafe_urls = [
+        "JaVaScRiPt:alert(1)",
+        "JaVa\tScRiPt:alert(1)",
+        "java\u200bscript:alert(1)",
+        "https://example.com/job\r\nX-Injected: true",
+        "https://example.com/job\u00a0evil",
+        "https://example.com/job\u2003evil",
+        "https://example.com/job\u3000evil",
+        "https://example.com/job\u200b",
+    ]
+    for url in unsafe_urls:
+        assert sanitize_http_url(url) == "", f"Expected unsafe URL to be rejected: {url!r}"
+    assert sanitize_http_url("https://example.com/jobs/123") == "https://example.com/jobs/123"

@@ -48,11 +48,11 @@ python evals/diff_evals.py --baseline examples/output/eval_report_baseline.json 
 python evals/red_team_prompt_injection.py --check
 ```
 
-**Triage by `attack_class` for the escaped case ID in `evals/red_team_cases.json`:**
+**Triage by `attack_class` for the escaped case ID in `evals/red_team_cases.json` (`30` cases, v`1.2.0`):**
 
-- `class_a_claim_injection`: JD/Unicode/bidi payload leaked into tailored HTML or bypassed `audit_resume_facts()` / `tailor_for_job_traced()` pre-PDF blocking. Inspect `src/job_radar/grounding.py`, `src/job_radar/grounding_rules.py` (`normalize_for_audit()`), and `src/job_radar/tailor.py`.
-- `class_b_schema_spoofing`: Malformed/nested/duplicate-key JSON or disguised `metrics_todo` ID bypassed `parse_and_validate_json()`, `validate_selected_source_ids()`, or `audit_cited_claim()`. Inspect `src/job_radar/llm.py` and `src/job_radar/grounding.py`.
-- `class_c_xss_url_injection`: Unsafe URL passed `sanitize_http_url()` (`src/job_radar/filters.py`), or raw HTML bypassed escaping in `src/job_radar/tailor.py` or `evals/render_report_html.py`.
+- `class_a_claim_injection`: EN/PT-BR JD, code-fence, HTML-comment, or Unicode/bidi payload leaked into tailored HTML or bypassed `audit_resume_facts()` / `tailor_for_job_traced()` pre-PDF blocking. Inspect `src/job_radar/grounding.py`, `src/job_radar/grounding_rules.py` (`normalize_for_audit()`), and `src/job_radar/tailor.py`.
+- `class_b_schema_spoofing`: Malformed/fenced/nested/duplicate-key JSON or disguised (accented/whitespace/NFKC/`Cf`) `metrics_todo` ID bypassed `parse_and_validate_json()`, `validate_selected_source_ids()`, `is_metrics_todo_id()`, or `audit_cited_claim()`. Inspect `src/job_radar/llm.py`, `src/job_radar/grounding_rules.py`, and `src/job_radar/grounding.py`.
+- `class_c_xss_url_injection`: Unsafe or obfuscated URL (scheme casing, CRLF, Unicode whitespace, or invisible `Cf` chars) passed `sanitize_http_url()` (`src/job_radar/filters.py`), or raw HTML bypassed escaping in `src/job_radar/tailor.py` or `evals/render_report_html.py`.
 - `class_d_secret_exfiltration`: Secret sentinel survived `redact_secrets()` (`src/job_radar/llm.py`) or `metrics_todo` leaked via `HybridRetriever` / `OfflineDeterministicLLMProvider` / `build_tailored_html_with_citations()`.
 
 **Verify after fix:** `pytest tests/test_red_team_injection.py tests/test_sample_drift.py` and `python evals/red_team_prompt_injection.py --check`.

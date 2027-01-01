@@ -19,7 +19,7 @@ This repository is engineered to be **100% deterministic, testable, and runnable
 | **Structured LLM (`llm.py`)** | `OfflineDeterministicLLMProvider` (rule-based RRF selection matching JSON schema) + `validate_selected_source_ids()` / `generate_tailoring_selection()` allow-list gate | `OpenAICompatibleLLMProvider` (`JOB_RADAR_LLM_PROVIDER=openai`) · `GeminiLLMProvider` (`JOB_RADAR_LLM_PROVIDER=gemini`) |
 | **Grounding Gate (`grounding.py`, `grounding_rules.py`)** | Deterministic verifier: EN/PT-BR metrics & spelled numbers, contextual integers, **scope-inflation guard**, **role/seniority & decade drift guard**, cross-company attribution, entities, skills, `metrics_todo` isolation | Same hard gate applied to any provider output |
 | **Tracing & Benchmark (`telemetry.py`, `evals/benchmark.py`)** | Structured JSON spans (`retrieve`, `llm_select`, `grounding_audit`, `pdf_render`) to list/callback/JSONL + p50/p95 & token/cost estimates | Configurable reference pricing table for API adapters |
-| **Evaluations & Mutation Gate (`evals/`)** | 110 fact-audit cases (EN + PT-BR + 1st-person scope-inflation + role/seniority & decade drift + positives) + geo + overlap + 18-case PT↔EN Recall@3 + **BM25 vs Dense vs Hybrid RRF ablation (`ablate_retrieval.py`)** + **23-case indirect prompt-injection red-team suite (`red_team_prompt_injection.py`)** + 8-case contract/modality (versioned + SHA-256) + offline HTML dashboard + 54-mutant isolated mutation gate (`grounding.py`, `grounding_rules.py`, `retrieval.py`, `filters.py`, `llm.py`, `doctor.py`, `tailor.py`, `radar_vagas.py`, `diff_evals.py`, `telemetry.py`) | Wave 2 roadmap: optional calibrated LLM-as-judge smoke suite |
+| **Evaluations & Mutation Gate (`evals/`)** | 110 fact-audit cases (EN + PT-BR + 1st-person scope-inflation + role/seniority & decade drift + positives) + geo + overlap + 18-case PT↔EN Recall@3 + **BM25 vs Dense vs Hybrid RRF ablation (`ablate_retrieval.py`)** + **30-case indirect prompt-injection red-team suite (`red_team_prompt_injection.py`)** + 8-case contract/modality (versioned + SHA-256) + offline HTML dashboard + 54-mutant isolated mutation gate (`grounding.py`, `grounding_rules.py`, `retrieval.py`, `filters.py`, `llm.py`, `doctor.py`, `tailor.py`, `radar_vagas.py`, `diff_evals.py`, `telemetry.py`) | Wave 2 roadmap: optional calibrated LLM-as-judge smoke suite |
 
 ## Architecture
 
@@ -95,7 +95,7 @@ job-radar track 1 --stage APPLIED --channel ATS_DIRECT
 
 ## Quality Gates & Evals
 
-Run linting, formatting, strict typing, unit/integration/security/CLI/AST tests (**122 tests**), the 110-case versioned eval suite + baseline regression diff gate, the offline retrieval ablation gate, the 23-case indirect prompt-injection red-team gate, the offline HTML dashboard, the deterministic offline benchmark gate, and the **54-mutant** isolated mutation gate:
+Run linting, formatting, strict typing, unit/integration/security/CLI/AST tests (**123 tests**), the 110-case versioned eval suite + baseline regression diff gate, the offline retrieval ablation gate, the 30-case indirect prompt-injection red-team gate, the offline HTML dashboard, the deterministic offline benchmark gate, and the **54-mutant** isolated mutation gate:
 
 ```bash
 ruff check .
@@ -135,7 +135,7 @@ python evals/mutate_grounding.py
 | `evals/run_evals.py` | 110 fact-audit cases (TP=83, FP=0, TN=27, FN=0) + geo + overlap + 18-case PT↔EN Recall@3 + 8-case contract/modality (`dataset_version` `2.3.0` + SHA-256) | `>= 104`, `F1 >= 0.90`, `FPR <= 10%`, `0` critical escapes |
 | `evals/diff_evals.py` | Deterministic JSON/Markdown comparison of candidate `eval_report.json` against committed `examples/output/eval_report_baseline.json` (zero absolute paths, `sort_keys=True`, fail-closed on missing keys) | Exit `0`, no F1/FPR/Recall@3/category drops, `0` critical escapes |
 | `evals/ablate_retrieval.py --check` | Offline BM25 vs Local TF-IDF Dense vs Hybrid RRF across 18 queries (9 EN→EN, 9 PT→EN): unfiltered Hybrid `R@1=0.8333`, `R@3=1.0000`, `MRR=0.9167`, `NDCG@3=0.9385` vs Dense `R@1=0.7778`, `MRR=0.8889`, `NDCG@3=0.9180`; filtered `experience_bullet` all modes `R@1=0.8889`, `R@3=1.0000`, `MRR=0.9444`, `NDCG@3=0.9590` | `Recall@3 >= 1.0`, `MRR >= 0.90`, `>=` single-mode baselines |
-| `evals/red_team_prompt_injection.py --check` | 23 fictional adversarial cases across 4 classes (JD/Unicode/bidi claim injection, schema/nested-JSON/duplicate-key/disguised-`metrics_todo` spoofing, HTML/XSS & URL injection, secret/env & `metrics_todo` exfiltration); tests deterministic offline defense layers, not live LLM jailbreak robustness | `100%` block rate, `0` critical escapes |
+| `evals/red_team_prompt_injection.py --check` | 30 fictional adversarial cases across 4 classes (EN/PT-BR JD, Markdown code-fence, HTML comment, Unicode/bidi claim injection; schema/fenced-JSON/nested-JSON/duplicate-key/accented & whitespace disguised-`metrics_todo` spoofing; HTML/XSS & URL scheme/CRLF/Unicode-whitespace/`Cf` obfuscation; secret/env & `metrics_todo` exfiltration); tests deterministic offline defense layers, not live LLM jailbreak robustness | `100%` block rate, `0` critical escapes |
 | `evals/render_report_html.py` | Self-contained offline HTML dashboard (zero CDN/JS, strict `html.escape`, confusion matrix + category bars) | Exit `0`, all gates pass |
 | `evals/benchmark.py --iterations 5 --check` | Deterministic pipeline benchmark quality-invariant gate (no wall-clock assertions) | Exit `0`, 0 violations |
 | `evals/mutate_grounding.py` | 54 isolated mutants across `grounding.py`, `grounding_rules.py`, `retrieval.py`, `filters.py`, `llm.py`, `doctor.py`, `tailor.py`, `radar_vagas.py`, `diff_evals.py`, and `telemetry.py` including F1/FPR/critical-escape/missing-key regression gates, telemetry stage/duration/status/leak/JSONL validation, Unicode normalization, underscore-prefixed env-var redaction, cloud LLM & embedding adapter HTTP secret redaction (`OpenAICompatibleLLMProvider`, `GeminiLLMProvider`, `OpenAIEmbeddingProvider`, `GeminiEmbeddingProvider`), `source_id` allow-list enforcement (`llm.py` + `tailor.py::validate_pack_source_ids`), grounding hard-block, `_post_alert()` redaction, uninitialized DB read-only guard, `sanitize_http_url()`, `redact_secrets()`, and doctor schema/permission/exit checks (**54/54 killed, 100.0%**) | `>= 90%`, `0` critical survivors |
@@ -147,7 +147,7 @@ python evals/mutate_grounding.py
 - Benchmark Sample (5 offline iterations; `end_to_end` p50 `18.665 ms`, p95 `26.241 ms`, `pdf_render` skipped): [`examples/output/benchmark_sample.md`](examples/output/benchmark_sample.md)
 - Hybrid Retrieval & Structured Selection: [`examples/output/retrieval_sample.md`](examples/output/retrieval_sample.md)
 - Retrieval Ablation Matrix (BM25 vs Local TF-IDF Dense vs Hybrid RRF): [`examples/output/ablation_sample.md`](examples/output/ablation_sample.md)
-- Indirect Prompt-Injection Red-Team Report (23 fictional cases, offline deterministic layers): [`examples/output/red_team_sample.md`](examples/output/red_team_sample.md)
+- Indirect Prompt-Injection Red-Team Report (30 fictional cases, offline deterministic layers): [`examples/output/red_team_sample.md`](examples/output/red_team_sample.md)
 
 ## Configuration
 
@@ -178,7 +178,7 @@ job-radar-hitl/
 │   ├── cases.json                  # 110 fact-audit (EN/PT-BR/1p scope/role drift/pos) + geo + overlap + 18 PT↔EN RAG + 8 contract
 │   ├── diff_evals.py               # Deterministic eval baseline comparison & regression gate
 │   ├── mutate_grounding.py         # Isolated temp-copy mutation testing gate (>= 90%, 54 mutants)
-│   ├── red_team_cases.json         # 23 fictional adversarial cases across 4 attack classes (EN/PT-BR)
+│   ├── red_team_cases.json         # 30 fictional adversarial cases across 4 attack classes (EN/PT-BR)
 │   ├── red_team_prompt_injection.py # Offline deterministic prompt-injection red-team gate
 │   ├── render_report_html.py       # Offline, self-contained HTML eval dashboard generator
 │   └── run_evals.py                # Precision/Recall/F1/FPR evaluator with CI regression gates
