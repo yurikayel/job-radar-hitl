@@ -147,6 +147,26 @@ def test_cloud_provider_redacts_secrets_on_http_429_and_500(provider_kind: str, 
 
 
 @pytest.mark.parametrize("provider_kind", ["openai", "gemini"])
+def test_cloud_provider_redacts_secrets_in_httpx_error_message(provider_kind: str) -> None:
+    """Transport errors embedding Bearer tokens or api_key params are redacted with no chained cause."""
+    secret = _synthetic_key(provider_kind)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError(f"proxy auth failed for {request.url} api_key={secret} Bearer {secret}")
+
+    provider = _make_provider(provider_kind, httpx.MockTransport(handler))
+    with pytest.raises(httpx.HTTPError) as exc_info:
+        provider.complete_raw("Select bullets", TAILORING_SELECTION_SCHEMA)
+
+    formatted_tb = "".join(traceback.format_exception(exc_info.value))
+    assert secret not in str(exc_info.value)
+    assert secret not in repr(exc_info.value)
+    assert secret not in formatted_tb
+    assert exc_info.value.__cause__ is None
+    assert exc_info.value.__suppress_context__ is True
+
+
+@pytest.mark.parametrize("provider_kind", ["openai", "gemini"])
 @pytest.mark.parametrize(
     ("bad_id", "expected_match"),
     [

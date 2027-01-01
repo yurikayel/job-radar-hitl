@@ -387,6 +387,74 @@ MUTANTS: tuple[Mutant, ...] = (
         rel_path="src/job_radar/telemetry.py",
         pytest_target="tests/test_telemetry.py::test_load_spans_jsonl_invalid_lines_and_cli_trace_check",
     ),
+    Mutant(
+        "llm_openai_disable_secret_redaction",
+        (
+            '                return str(resp.json()["choices"][0]["message"]["content"])\n'
+            "        except httpx.HTTPError as exc:\n"
+            "            raise httpx.HTTPError(redact_secrets(str(exc))) from None"
+        ),
+        (
+            '                return str(resp.json()["choices"][0]["message"]["content"])\n'
+            "        except httpx.HTTPError as exc:\n"
+            "            raise httpx.HTTPError(str(exc)) from None"
+        ),
+        critical=True,
+        rel_path="src/job_radar/llm.py",
+        pytest_target="tests/test_llm_providers_mock.py::test_cloud_provider_redacts_secrets_in_httpx_error_message",
+    ),
+    Mutant(
+        "llm_gemini_disable_secret_redaction",
+        (
+            '                return str(candidates[0]["content"]["parts"][0]["text"])\n'
+            "        except httpx.HTTPError as exc:\n"
+            "            raise httpx.HTTPError(redact_secrets(str(exc))) from None"
+        ),
+        (
+            '                return str(candidates[0]["content"]["parts"][0]["text"])\n'
+            "        except httpx.HTTPError as exc:\n"
+            "            raise httpx.HTTPError(str(exc)) from None"
+        ),
+        critical=True,
+        rel_path="src/job_radar/llm.py",
+        pytest_target="tests/test_llm_providers_mock.py::test_cloud_provider_redacts_secrets_in_httpx_error_message",
+    ),
+    Mutant(
+        "retrieval_openai_embed_disable_secret_redaction",
+        (
+            '                data = resp.json().get("data", [])\n'
+            "        except httpx.HTTPError as exc:\n"
+            "            from .llm import redact_secrets\n\n"
+            "            raise httpx.HTTPError(redact_secrets(str(exc))) from None"
+        ),
+        (
+            '                data = resp.json().get("data", [])\n'
+            "        except httpx.HTTPError as exc:\n"
+            "            from .llm import redact_secrets\n\n"
+            "            raise httpx.HTTPError(str(exc)) from None"
+        ),
+        critical=True,
+        rel_path="src/job_radar/retrieval.py",
+        pytest_target="tests/test_embedding_providers_mock.py::test_embedding_provider_redacts_secrets_in_httpx_error_message",
+    ),
+    Mutant(
+        "retrieval_gemini_embed_disable_secret_redaction",
+        (
+            '                embeddings = resp.json().get("embeddings", [])\n'
+            "        except httpx.HTTPError as exc:\n"
+            "            from .llm import redact_secrets\n\n"
+            "            raise httpx.HTTPError(redact_secrets(str(exc))) from None"
+        ),
+        (
+            '                embeddings = resp.json().get("embeddings", [])\n'
+            "        except httpx.HTTPError as exc:\n"
+            "            from .llm import redact_secrets\n\n"
+            "            raise httpx.HTTPError(str(exc)) from None"
+        ),
+        critical=True,
+        rel_path="src/job_radar/retrieval.py",
+        pytest_target="tests/test_embedding_providers_mock.py::test_embedding_provider_redacts_secrets_in_httpx_error_message",
+    ),
 )
 
 
