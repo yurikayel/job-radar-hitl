@@ -249,8 +249,9 @@ def normalize_for_audit(text: str) -> str:
 
 
 def is_metrics_todo_id(source_id: str) -> bool:
-    """Return True for metrics_todo:* IDs including case, whitespace, NFKC, and Cf variants."""
-    return normalize_for_audit(source_id).strip().lower().startswith("metrics_todo:")
+    """Return True for metrics_todo:* IDs including case, whitespace, accent, NFKC, and Cf variants."""
+    folded = strip_accents(normalize_for_audit(source_id)).lower()
+    return re.sub(r"\s+", "", folded).startswith("metrics_todo:")
 
 
 def strip_accents(text: str) -> str:

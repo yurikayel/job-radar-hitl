@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import unicodedata
 import urllib.parse
 from dataclasses import dataclass
 from typing import Any
@@ -172,6 +173,8 @@ def _norm_token(value: str) -> str:
 def sanitize_http_url(raw_url: str | None) -> str:
     """Return raw_url only when it is a clean http/https URL safe for Markdown links."""
     if not isinstance(raw_url, str) or not raw_url or _UNSAFE_URL_CHARS_RE.search(raw_url):
+        return ""
+    if any(unicodedata.category(ch) == "Cf" for ch in raw_url):
         return ""
     parsed = urllib.parse.urlsplit(raw_url)
     if parsed.scheme.lower() not in _ALLOWED_URL_SCHEMES:
