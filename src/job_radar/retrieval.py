@@ -220,11 +220,16 @@ class OpenAIEmbeddingProvider(EmbeddingProvider):
     """Optional OpenAI embeddings adapter via httpx (not invoked in CI)."""
 
     def __init__(
-        self, api_key: str | None = None, model: str = "text-embedding-3-small", timeout: float = 15.0
+        self,
+        api_key: str | None = None,
+        model: str = "text-embedding-3-small",
+        timeout: float = 15.0,
+        transport: httpx.BaseTransport | None = None,
     ) -> None:
         self.api_key = api_key if api_key is not None else os.environ.get("OPENAI_API_KEY", "")
         self.model = model
         self.timeout = timeout
+        self._transport = transport
 
     def embed_texts(self, texts: list[str]) -> list[list[float]]:
         """Call OpenAI /v1/embeddings endpoint and return embedding vectors."""
@@ -233,7 +238,7 @@ class OpenAIEmbeddingProvider(EmbeddingProvider):
         headers = {"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"}
         payload = {"model": self.model, "input": texts}
         try:
-            with httpx.Client(timeout=self.timeout) as client:
+            with httpx.Client(timeout=self.timeout, transport=self._transport) as client:
                 resp = client.post("https://api.openai.com/v1/embeddings", headers=headers, json=payload)
                 resp.raise_for_status()
                 data = resp.json().get("data", [])
@@ -247,10 +252,17 @@ class OpenAIEmbeddingProvider(EmbeddingProvider):
 class GeminiEmbeddingProvider(EmbeddingProvider):
     """Optional Gemini embeddings adapter via httpx (not invoked in CI)."""
 
-    def __init__(self, api_key: str | None = None, model: str = "text-embedding-004", timeout: float = 15.0) -> None:
+    def __init__(
+        self,
+        api_key: str | None = None,
+        model: str = "text-embedding-004",
+        timeout: float = 15.0,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
         self.api_key = api_key if api_key is not None else os.environ.get("GEMINI_API_KEY", "")
         self.model = model
         self.timeout = timeout
+        self._transport = transport
 
     def embed_texts(self, texts: list[str]) -> list[list[float]]:
         """Call Gemini batchEmbedContents endpoint and return embedding vectors."""
@@ -259,7 +271,7 @@ class GeminiEmbeddingProvider(EmbeddingProvider):
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:batchEmbedContents"
         requests = [{"model": f"models/{self.model}", "content": {"parts": [{"text": t}]}} for t in texts]
         try:
-            with httpx.Client(timeout=self.timeout) as client:
+            with httpx.Client(timeout=self.timeout, transport=self._transport) as client:
                 resp = client.post(url, params={"key": self.api_key}, json={"requests": requests})
                 resp.raise_for_status()
                 embeddings = resp.json().get("embeddings", [])
